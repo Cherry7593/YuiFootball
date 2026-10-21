@@ -1,0 +1,10 @@
+.gradle/
+build/
+out/
+run/
+.idea/
+*.iml
+.kotlin/
+.DS_Store
+coscli_output/
+.pi/

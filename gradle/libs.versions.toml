@@ -1,0 +1,11 @@
+[versions]
+kotlin = "2.4.21"
+shadow = "9.6.1"
+paper = "26.2.build.127-stable"
+
+[libraries]
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

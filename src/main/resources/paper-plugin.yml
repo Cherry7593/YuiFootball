@@ -1,0 +1,17 @@
+name: YuiFootball
+version: '${version}'
+main: moe.yui.football.YuiFootballPlugin
+description: 足球场、实体足球与比赛管理
+authors: [ yui ]
+api-version: '26.2'
+folia-supported: true
+
+permissions:
+  yuifootball.admin:
+    description: 管理球场（/yf 全部子命令）
+    default: op
+    children:
+      yuifootball.referee: true
+  yuifootball.referee:
+    description: 使用裁判哨主持比赛（/yf referee）
+    default: op

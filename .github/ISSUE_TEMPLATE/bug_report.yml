@@ -1,0 +1,53 @@
+name: Bug 报告 / Bug report
+description: 插件行为异常、报错或崩溃 / Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 发生了什么？期望是什么？ / What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1. /yf create test
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: 服务端 / Server software
+      options: [Paper, Folia, 其他 / Other]
+    validations:
+      required: true
+  - type: input
+    id: server-version
+    attributes:
+      label: 服务端版本 / Server version
+      description: "`/version` 的输出 / Output of `/version`"
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: YuiFootball 版本 / Plugin version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / Logs
+      description: 相关的控制台报错或堆栈 / Relevant console errors or stack traces
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: 配置 / Config
+      description: 如果改过 `config.yml` 或球场文件，请贴出相关部分 / Relevant parts of `config.yml` or field files, if modified
+      render: yaml

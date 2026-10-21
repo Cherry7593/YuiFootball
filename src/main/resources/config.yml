@@ -1,0 +1,231 @@
+# Football 足球：所有球场共用的外观、物理、交互与恢复参数。
+
+# 比赛活动范围只影响人物冲刺、三个场地效果和玩家方块保护。
+# 足球出界仍严格使用原比赛区与两个球门，不会因这里的外扩而延后。
+field-active-area:
+  # 从比赛区向 X/Z 四周外扩的方块数，并裁剪在总球场范围内；0 可恢复原范围。
+  horizontal-margin: 3
+
+ball:
+  render:
+    material: "PLAYER_HEAD"
+    skin-base64: "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHBzOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzhlNGE3MGI3YmJjZDdhOGMzMjJkNTIyNTIwNDkxYTI3ZWE2YjgzZDYwZWNmOTYxZDJiNGVmYmJmOWY2MDVkIn19fQ=="
+    # 权威物理直径，单位：方块；世界碰撞、身体触球与出界判定都使用该值。
+    diameter: 0.8
+    # 只缩放 ItemDisplay 外观；0.94 让可见球略小于物理球体。
+    visual-scale: 0.94
+    # Display 原版追踪距离倍率；1.0 使用正常视距。
+    view-range: 1.0
+    # 根据足球真实水平路径播放视觉滚动；只影响 ItemDisplay 外观。
+    rolling-enabled: true
+    # 1.0 按可见球半径与移动距离计算自然滚动，可按实机观感微调。
+    rolling-speed-multiplier: 1.0
+
+  # 球被异常移除后延迟多少 tick 恢复。
+  recovery-delay-ticks: 20
+
+# 临时测试足球；无需球场，仅供管理员验证交互与物理。
+test-ball:
+  # 成功互动后多久无人再操作便自动移除，单位：tick；600 tick 约为 30 秒。
+  idle-timeout-ticks: 600
+
+# 基础球物理。速度单位为方块/tick。
+physics:
+  gravity: 0.07
+  ground-friction: 0.04
+  air-drag: 0.002
+  wall-bounce: 0.70
+  ground-bounce: 0.50
+  rest-speed: 0.02
+  max-speed: 2.5
+  max-upward-speed: 1.2
+  # 高速移动拆分步长；越小越不易穿墙，但计算量更高。
+  max-step-distance: 0.2
+
+# 玩家身体带球参数。
+movement:
+  walk-impulse: 0.08
+  sprint-impulse: 0.14
+  player-radius: 0.3
+  player-height: 1.8
+  # 持续脚部接触时，目标水平速度相对玩家真实移动量的倍率。
+  control-speed-multiplier: 1.0
+  # 持续接触每 tick 最多改变多少水平速度，避免球速和方向突然跳变。
+  control-max-speed-change: 0.12
+
+# 人物能力；F 在比赛区、球门或临时测试球附近被接管，其他位置仍为原版副手交换。
+player-abilities:
+  dash:
+    enabled: true
+    # 按 F 时沿 W/S/A/D 逻辑移动方向冲刺；无方向输入时回退视角前方。
+    # 进入已启用球场 totalArea 后自动开始累积；观众区可以累积，但只能在比赛区/球门释放。
+    # 已废弃：仅为兼容旧运行配置保留，当前按键间隔释放不读取这两个值。
+    cooldown-ticks: 40
+    horizontal-impulse: 0.80
+    # 两次 F 的间隔不足 10 tick（0.5 秒）时不冲刺，并从本次按键重新计时。
+    minimum-release-ticks: 10
+    # 达到 50 tick（2.5 秒）时释放最大力度；超过后最大档不会失效。
+    full-charge-ticks: 50
+    # 0.5～2.5 秒之间按平方曲线增长，前段更克制、后段增长更明显。
+    curve-exponent: 2.0
+    # 最小/最大释放冲量与最终水平速度上限，单位：方块/tick。
+    minimum-horizontal-impulse: 0.24
+    maximum-horizontal-impulse: 0.80
+    max-horizontal-speed: 1.10
+    # false 允许普通跳跃和下落时冲刺；飞行、滑翔等状态仍会拒绝。
+    require-ground: false
+    allow-while-holding: false
+    sound: "ENTITY_PLAYER_ATTACK_SWEEP"
+    sound-volume: 0.7
+    sound-pitch: 1.3
+    particle-count: 6
+
+# 主动停球：按住 Shift 以脚部接触运动足球，将球保持原 X/Z 并向下贴合地面。
+stopping:
+  enabled: true
+  # 足球球心相对玩家脚底的最高允许高度。
+  max-ball-center-height: 0.9
+  # 从当前球心向下寻找安全碰撞面的最大距离。
+  max-ground-drop: 1.0
+
+# 左右键踢球、力度档位与隐形命中盒。
+shoot:
+  # true：右键平传、左键抽射，第 1/2 格选择力度。
+  split-controls-enabled: true
+
+  # 新模式平射传球参数，单位：方块/tick。
+  pass:
+    level-1:
+      horizontal-impulse: 0.54
+      vertical-impulse: 0.03
+    level-2:
+      horizontal-impulse: 0.72
+      vertical-impulse: 0.05
+
+  # 新模式大力抽射参数，单位：方块/tick。
+  power-shot:
+    level-1:
+      horizontal-impulse: 0.98
+      vertical-impulse: 0.55
+    level-2:
+      horizontal-impulse: 1.10
+      vertical-impulse: 0.68
+
+  # 高速球再次被普通踢击时，只让本次脚力产生随机水平偏航，再与足球原有惯性自然合成。
+  direction-dispersion:
+    # false 可在 reload 后精确恢复旧的 yaw 累计路线。
+    enabled: true
+    # 只按触球前已有水平速度计算高速强度；低于起点不进入高速扩散。单位：方块/tick。
+    start-horizontal-speed: 1.00
+    full-horizontal-speed: 1.80
+    # 完整强度下，本次水平击球冲量等概率向左或向右偏航的角度范围；不会旋转足球已经拥有的整段速度。
+    minimum-angle-degrees: 10.0
+    maximum-angle-degrees: 28.0
+    # 2.0 使用平方曲线，让明显失准集中在高速区间。
+    curve-exponent: 2.0
+    # 低速大力抽射仍保留极轻微自然误差；普通平传不使用这组基础范围。
+    power-shot-base-minimum-angle-degrees: 0.30
+    power-shot-base-maximum-angle-degrees: 1.00
+
+  # 旧模式回滚参数，仅在 split-controls-enabled: false 时使用。
+  horizontal-impulse: 0.90
+  vertical-impulse: 0.42
+  pass-horizontal-multiplier: 0.60
+  pass-vertical-multiplier: 0.45
+  range: 4.5
+  # 同一玩家成功踢球后需等待 1 秒；左右键共享，其他玩家独立。
+  player-cooldown-ticks: 20
+  # 0 表示不拦截不同玩家的同 tick 争球；请求仍按球区域队列顺序逐个叠加并逐次限速。
+  global-cooldown-ticks: 0
+  # Interaction 点击箱故意略大于可见模型，降低瞄准边缘时的漏踢。
+  hitbox-width: 1.10
+  hitbox-height: 1.10
+
+# 指定物品抱球：新模式下需主手匹配 required-item。
+holding:
+  enabled: true
+  # 只检查主手 Material；无效值会回退 BRUSH。
+  required-item: "BRUSH"
+  range: 2.0
+  # 球心默认位于玩家头顶前方：球底高于标准玩家头部，减少第一人称遮挡。
+  forward-offset: 0.7
+  height-offset: 2.2
+
+# 成功传球或抽射时播放一次，不用于身体带球。
+sound:
+  kick: "ENTITY_PLAYER_ATTACK_STRONG"
+  volume: 0.8
+  pitch: 0.9
+
+# 自动恢复判定。
+recovery:
+  # 完全离开总范围后的最终安全恢复。
+  total-area-outside-ticks: 60
+  # 出界宽限时间；至少 100 tick（约 5 秒），期间保留物理和总范围内玩家交互。
+  play-area-outside-ticks: 100
+  # 在非出生点休眠多久后自动归位。
+  still-ticks: 600
+  # 有速度但几乎没有位移多久后判定卡住。
+  stuck-ticks: 100
+  stuck-progress-distance: 0.05
+  # 出生点附近的静止球不会自动归位。
+  spawn-safe-radius: 1.0
+
+# 进球后冻结足球，再延迟归位。
+goal:
+  reset-delay-ticks: 60
+
+# 总球场范围内的战况与进球反馈。
+feedback:
+  actionbar-enabled: true
+  actionbar-period-ticks: 5
+  goal-sound: "ENTITY_PLAYER_LEVELUP"
+  goal-sound-volume: 1.0
+  goal-sound-pitch: 1.0
+  goal-particle: "FIREWORK"
+  goal-particle-count: 24
+  title-fade-in-ticks: 5
+  title-stay-ticks: 40
+  title-fade-out-ticks: 10
+
+# 裁判主持的内存态单场比赛；不写入球场文件或数据库。
+match:
+  default-duration-seconds: 600
+  min-duration-seconds: 60
+  max-duration-seconds: 10800
+  countdown-seconds: 3
+  # 比赛时间归零后等待裁判补时或确认结束的保底时间。
+  decision-seconds: 60
+  min-added-seconds: 60
+  max-added-seconds: 1800
+  max-total-added-seconds: 3600
+  max-team-name-length: 16
+  # 裁判哨左键广播的最大文本长度。
+  referee-broadcast-max-length: 80
+  bossbar-period-ticks: 5
+  # 准备名单采集沿用 BossBar 周期；每侧标题最多展示 3 个名字。
+  ready-name-limit: 3
+  # 自动半场以球出生点为中线；死区内暂不入队。地面高度允许普通跳跃。
+  ready-dead-zone: 0.25
+  ready-below-ground-tolerance: 2.0
+  ready-above-ground-tolerance: 3.0
+  status-broadcast-seconds: 60
+  countdown:
+    tick-sound: "BLOCK_NOTE_BLOCK_HAT"
+    kickoff-sound: "BLOCK_NOTE_BLOCK_PLING"
+    sound-volume: 0.8
+    base-pitch: 0.9
+    pitch-step: 0.2
+    kickoff-pitch: 1.2
+  result-display-seconds: 10
+  colors:
+    - "red"
+    - "blue"
+    - "yellow"
+    - "green"
+    - "gold"
+    - "aqua"
+    - "light_purple"
+    - "white"
+    - "gray"
+    - "dark_gray"
