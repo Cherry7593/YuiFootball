@@ -230,26 +230,29 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
     private fun title(snapshot: FootballMatchSnapshot): Component {
         if (snapshot.phase == FootballMatchPhase.PREPARING) {
             return message("match_bossbar_preparing_prefix")
-                .append(team(snapshot.redTeam)).append(Component.text(" ${rosterSummary(snapshot.candidates.red)}  |  ", NamedTextColor.WHITE))
-                .append(team(snapshot.blueTeam)).append(Component.text(" ${rosterSummary(snapshot.candidates.blue)}", NamedTextColor.WHITE))
+                .append(team(snapshot.redTeam))
+                .append(Component.text(" ", NamedTextColor.WHITE).append(rosterSummary(snapshot.candidates.red)))
+                .append(Component.text("  |  ", NamedTextColor.WHITE))
+                .append(team(snapshot.blueTeam))
+                .append(Component.text(" ", NamedTextColor.WHITE).append(rosterSummary(snapshot.candidates.blue)))
         }
         val suffix = when (snapshot.phase) {
-            FootballMatchPhase.PREPARING -> module.getMessage("match_phase_preparing")
-            FootballMatchPhase.COUNTDOWN -> module.getMessage("match_bossbar_countdown", "seconds" to snapshot.decisionDisplaySeconds.coerceAtLeast(1).toString())
-            FootballMatchPhase.RUNNING -> module.getMessage("match_bossbar_remaining", "time" to formatTime(snapshot.remainingDisplaySeconds))
-            FootballMatchPhase.PAUSED -> module.getMessage("match_bossbar_paused", "time" to formatTime(snapshot.remainingDisplaySeconds))
-            FootballMatchPhase.AWAITING_DECISION -> module.getMessage("match_bossbar_decision", "seconds" to snapshot.decisionDisplaySeconds.toString())
+            FootballMatchPhase.PREPARING -> message("match_phase_preparing")
+            FootballMatchPhase.COUNTDOWN -> message("match_bossbar_countdown", "seconds" to snapshot.decisionDisplaySeconds.coerceAtLeast(1).toString())
+            FootballMatchPhase.RUNNING -> message("match_bossbar_remaining", "time" to formatTime(snapshot.remainingDisplaySeconds))
+            FootballMatchPhase.PAUSED -> message("match_bossbar_paused", "time" to formatTime(snapshot.remainingDisplaySeconds))
+            FootballMatchPhase.AWAITING_DECISION -> message("match_bossbar_decision", "seconds" to snapshot.decisionDisplaySeconds.toString())
         }
         return team(snapshot.redTeam).append(Component.text(" ${snapshot.redScore}  vs  ${snapshot.blueScore} ", NamedTextColor.WHITE))
-            .append(team(snapshot.blueTeam)).append(Component.text(" · $suffix", NamedTextColor.GOLD))
+            .append(team(snapshot.blueTeam)).append(Component.text(" · ", NamedTextColor.GOLD).append(suffix))
     }
 
-    private fun rosterSummary(players: List<FootballMatchPlayer>): String {
-        if (players.isEmpty()) return module.getMessage("match_bossbar_ready_empty")
+    private fun rosterSummary(players: List<FootballMatchPlayer>): Component {
+        if (players.isEmpty()) return message("match_bossbar_ready_empty")
         val limit = module.matchSettings().readyNameLimit
         val names = players.take(limit).joinToString("、") { it.playerName }
         val remaining = players.size - limit
-        return module.getMessage(
+        return message(
             if (remaining > 0) "match_bossbar_ready_more" else "match_bossbar_ready_names",
             "count" to players.size.toString(), "names" to names, "remaining" to remaining.coerceAtLeast(0).toString()
         )

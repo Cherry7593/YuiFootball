@@ -183,7 +183,7 @@ class TextRenderer {
         const val MARKER_START = '\uE200'
         const val MARKER_END = '\uE201'
         val MARKUP_HINT = Regex("[&§]|<(?:gradient|g):", RegexOption.IGNORE_CASE)
-        val SECTION_CODE = Regex("§(?=[0-9a-fk-orx])", RegexOption.IGNORE_CASE)
+        val SECTION_CODE = Regex("§(?=[0-9a-fk-orx]|#[0-9a-f]{6})", RegexOption.IGNORE_CASE)
         val GRADIENT_TAG = Regex(
             """<(gradient|g):#([0-9a-fA-F]{6}):#([0-9a-fA-F]{6})>(.*?)</\1>""",
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
