@@ -188,6 +188,18 @@ class FootballBallStoppingTest {
     }
 
     @Test
+    fun `world scan includes whole block support at exact drop and respects build height`() {
+        // Binary-exact coordinates ensure the lower search bound is precisely a block face.
+        val position = ball.copy(y = 2.5)
+        val rows = FootballStoppingGround.scanRows(position.y, 0.5, 1.0, -64, 320)
+        val boxes = if (0 in rows) listOf(BoundingBox(4.0, 0.0, 4.0, 6.0, 1.0, 6.0)) else emptyList()
+        assertEquals(1.5, FootballStoppingGround.findCenter(position, 0.5, 1.0, boxes)?.y)
+        assertNull(FootballStoppingGround.findCenter(position, 0.5, 0.99, boxes))
+        assertEquals(-64..-64, FootballStoppingGround.scanRows(-63.75, 0.25, 1.0, -64, 320))
+        assertTrue(FootballStoppingGround.scanRows(330.0, 0.5, 1.0, -64, 320).isEmpty())
+    }
+
+    @Test
     fun `ground search rejects no projection cliff and surrounding collision without changing xz`() {
         val position = ball.copy(y = 2.0)
         assertNull(FootballStoppingGround.findCenter(position, settings.radius, 1.0, emptyList()))

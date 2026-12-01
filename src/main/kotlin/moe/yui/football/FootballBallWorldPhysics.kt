@@ -123,15 +123,12 @@ internal object FootballBallWorldPhysics {
         val radius = settings.radius
         if (!worldBlocksAccessible(world, state.position, radius)) return null
         val position = state.position
-        val minY = floor(position.y - settings.stopping.maxGroundDrop - radius).toInt()
-            .coerceAtLeast(world.minHeight)
-        val maxY = floor(position.y + radius).toInt()
-            .coerceAtMost(world.maxHeight - 1)
-        if (minY > maxY) return null
+        val rows = FootballStoppingGround.scanRows(position.y, radius, settings.stopping.maxGroundDrop, world.minHeight, world.maxHeight)
+        if (rows.isEmpty()) return null
         val boxes = collisionBoxes(
             world,
             floor(position.x - radius).toInt(), floor(position.x + radius).toInt(),
-            minY, maxY,
+            rows.first, rows.last,
             floor(position.z - radius).toInt(), floor(position.z + radius).toInt()
         )
         return FootballStoppingGround.stopState(
@@ -252,6 +249,11 @@ internal object FootballRollingDisplacementRules {
 
 internal object FootballStoppingGround {
     private const val EPSILON = 1.0e-7
+
+    // Include the block below the lowest ball bottom: its top face can be the support.
+    fun scanRows(centerY: Double, radius: Double, maxDrop: Double, minHeight: Int, maxHeight: Int): IntRange =
+        (floor(centerY - radius - maxDrop) - 1).toInt().coerceAtLeast(minHeight)..
+            floor(centerY + radius).toInt().coerceAtMost(maxHeight - 1)
 
     fun stopState(
         state: FootballMotionState,
