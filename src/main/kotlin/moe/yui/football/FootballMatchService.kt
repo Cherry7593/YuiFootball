@@ -120,22 +120,17 @@ internal class FootballMatchService(
     fun updateCandidates(fieldId: FootballFieldId, generation: Long, roster: FootballMatchRoster): Boolean =
         mutate(fieldId) { session, _, _ ->
             if (session.generation != generation || session.phase != FootballMatchPhase.PREPARING) return@mutate false
-            val red = FootballMatchRules.sortedPlayers(roster.red)
-            val redIds = red.mapTo(hashSetOf()) { it.playerId }
-            val blue = FootballMatchRules.sortedPlayers(roster.blue).filterNot { it.playerId in redIds }
-            session.candidates = FootballMatchRoster(red, blue)
+            session.candidates = roster.normalized()
             true
         }
 
     fun confirmKickoff(fieldId: FootballFieldId, generation: Long, roster: FootballMatchRoster): Boolean =
         mutate(fieldId) { session, now, _ ->
             if (session.generation != generation || session.phase != FootballMatchPhase.PREPARING) return@mutate false
-            val red = FootballMatchRules.sortedPlayers(roster.red)
-            val redIds = red.mapTo(hashSetOf()) { it.playerId }
-            val blue = FootballMatchRules.sortedPlayers(roster.blue).filterNot { it.playerId in redIds }
-            if (red.isEmpty() || blue.isEmpty()) return@mutate false
-            session.candidates = FootballMatchRoster(red, blue)
-            session.roster = session.candidates
+            val normalized = roster.normalized()
+            if (normalized.red.isEmpty() || normalized.blue.isEmpty()) return@mutate false
+            session.candidates = normalized
+            session.roster = normalized
             session.phase = FootballMatchPhase.COUNTDOWN
             session.deadlineNanos = safeAdd(now, secondsToNanos(settings.countdownSeconds))
             session.lastCountdownSecond = 0

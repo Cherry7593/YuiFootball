@@ -57,6 +57,23 @@ class FootballMatchServiceTest {
     }
 
     @Test
+    fun `candidate preview and kickoff agree on duplicate and cross team players`() {
+        val red = FootballMatchPlayer(UUID(0, 1), "Red")
+        val blue = FootballMatchPlayer(UUID(0, 2), "Blue")
+        val duplicate = FootballMatchRoster(listOf(red, red.copy(playerName = "later")), listOf(red))
+        val generation = assertNotNull(service.prepare(field)).generation
+        assertTrue(service.updateCandidates(field, generation, duplicate))
+        assertEquals(FootballMatchRoster(listOf(red)), service.snapshot(field)?.candidates)
+        assertFalse(service.confirmKickoff(field, generation, duplicate))
+        val both = duplicate.copy(blue = listOf(red, blue, blue))
+        assertTrue(service.updateCandidates(field, generation, both))
+        val preview = service.snapshot(field)?.candidates
+        assertEquals(FootballMatchRoster(listOf(red), listOf(blue)), preview)
+        assertTrue(service.confirmKickoff(field, generation, both))
+        assertEquals(preview, service.snapshot(field)?.roster)
+    }
+
+    @Test
     fun `preparing rejects empty kickoff and cancellation fences generation`() {
         val snapshot = assertNotNull(service.prepare(field, 60))
         assertFalse(service.confirmKickoff(field, snapshot.generation, FootballMatchRoster()))

@@ -168,6 +168,12 @@ internal data class FootballMatchRoster(
     val red: List<FootballMatchPlayer> = emptyList(),
     val blue: List<FootballMatchPlayer> = emptyList()
 ) {
+    fun normalized(): FootballMatchRoster {
+        val redPlayers = FootballMatchRules.sortedPlayers(red)
+        val redIds = redPlayers.mapTo(hashSetOf()) { it.playerId }
+        return FootballMatchRoster(redPlayers, FootballMatchRules.sortedPlayers(blue.filterNot { it.playerId in redIds }))
+    }
+
     fun sideOf(playerId: UUID): FootballMatchSide? = when {
         red.any { it.playerId == playerId } -> FootballMatchSide.RED
         blue.any { it.playerId == playerId } -> FootballMatchSide.BLUE
