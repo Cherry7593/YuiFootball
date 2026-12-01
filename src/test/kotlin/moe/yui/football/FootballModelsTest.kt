@@ -81,6 +81,16 @@ class FootballModelsTest {
         assertFalse(FootballActiveAreaPolicy.contains(field, FootballBlockPoint("world", 24, 9, 14), settings))
     }
 
+    @Test fun `integer limits in field files do not wrap overlap or protection boundaries`() {
+        val area = FootballCuboid("world", Int.MIN_VALUE, 0, Int.MIN_VALUE, Int.MAX_VALUE, 6, Int.MAX_VALUE)
+        val field = field().copy(totalArea = area, playArea = area, enabled = true, buffs = FootballFieldBuffs(true))
+        assertTrue(area.overlapsVolume(field.redGoal))
+        assertTrue(field.redGoal.overlapsVolume(area))
+        assertTrue(FootballBlockBreakProtectionPolicy.isProtected(field, FootballBlockPoint("world", 1, 3, 1)))
+        assertTrue(FootballActiveAreaPolicy.contains(field, FootballLocation("world", Int.MAX_VALUE + 0.5, 3.0, 1.0)))
+        assertFalse(FootballActiveAreaPolicy.contains(field, FootballLocation("world", Int.MAX_VALUE + 1.0, 3.0, 1.0)))
+    }
+
     @Test fun `zero active margin keeps play area plus explicit goals`() {
         val field = field().copy(enabled = true)
         val settings = FootballActiveAreaSettings(0)

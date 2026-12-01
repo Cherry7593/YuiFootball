@@ -58,9 +58,9 @@ internal data class FootballCuboid(
         minZ <= other.minZ && maxZ >= other.maxZ
 
     fun overlapsVolume(other: FootballCuboid): Boolean = world == other.world &&
-        minX < other.maxX + 1 && maxX + 1 > other.minX &&
-        minY < other.maxY + 1 && maxY + 1 > other.minY &&
-        minZ < other.maxZ + 1 && maxZ + 1 > other.minZ
+        minX <= other.maxX && maxX >= other.minX &&
+        minY <= other.maxY && maxY >= other.minY &&
+        minZ <= other.maxZ && maxZ >= other.minZ
 
     companion object {
         fun from(first: FootballBlockPoint, second: FootballBlockPoint): FootballCuboid? {
@@ -145,7 +145,7 @@ internal object FootballActiveAreaPolicy {
         settings: FootballActiveAreaSettings = FootballActiveAreaSettings()
     ): Boolean = field.redGoal.contains(point) ||
         field.blueGoal.contains(point) ||
-        containsExpandedPlayArea(field, point, settings.horizontalMargin)
+        field.totalArea.contains(point) && inPlayMargin(field.playArea, point.x, point.z, settings.horizontalMargin)
 
     fun contains(
         field: FootballField,
@@ -153,37 +153,11 @@ internal object FootballActiveAreaPolicy {
         settings: FootballActiveAreaSettings = FootballActiveAreaSettings()
     ): Boolean = field.redGoal.contains(point) ||
         field.blueGoal.contains(point) ||
-        containsExpandedPlayArea(field, point, settings.horizontalMargin)
+        field.totalArea.contains(point) && inPlayMargin(field.playArea, point.x.toDouble(), point.z.toDouble(), settings.horizontalMargin)
 
-    private fun containsExpandedPlayArea(
-        field: FootballField,
-        point: FootballLocation,
-        margin: Int
-    ): Boolean {
-        if (point.world != field.totalArea.world) return false
-        val minX = max(field.totalArea.minX, field.playArea.minX - margin)
-        val maxX = min(field.totalArea.maxX, field.playArea.maxX + margin)
-        val minZ = max(field.totalArea.minZ, field.playArea.minZ - margin)
-        val maxZ = min(field.totalArea.maxZ, field.playArea.maxZ + margin)
-        return point.x >= minX && point.x < maxX + 1.0 &&
-            point.y >= field.totalArea.minY && point.y < field.totalArea.maxY + 1.0 &&
-            point.z >= minZ && point.z < maxZ + 1.0
-    }
-
-    private fun containsExpandedPlayArea(
-        field: FootballField,
-        point: FootballBlockPoint,
-        margin: Int
-    ): Boolean {
-        if (point.world != field.totalArea.world) return false
-        val minX = max(field.totalArea.minX, field.playArea.minX - margin)
-        val maxX = min(field.totalArea.maxX, field.playArea.maxX + margin)
-        val minZ = max(field.totalArea.minZ, field.playArea.minZ - margin)
-        val maxZ = min(field.totalArea.maxZ, field.playArea.maxZ + margin)
-        return point.x in minX..maxX &&
-            point.y in field.totalArea.minY..field.totalArea.maxY &&
-            point.z in minZ..maxZ
-    }
+    private fun inPlayMargin(play: FootballCuboid, x: Double, z: Double, margin: Int): Boolean =
+        x >= play.minX.toDouble() - margin && x < play.maxX + 1.0 + margin &&
+            z >= play.minZ.toDouble() - margin && z < play.maxZ + 1.0 + margin
 }
 
 internal data class FootballField(
