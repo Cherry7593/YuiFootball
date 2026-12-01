@@ -62,7 +62,17 @@ internal data class FootballMatchSettings(
     val countdownKickoffPitch: Float = 1.2f,
     val resultDisplaySeconds: Long = 10L,
     val colors: List<FootballMatchColor> = FootballMatchColor.entries
-)
+) {
+    fun normalizedLimits(): FootballMatchSettings {
+        val maxDuration = maxDurationSeconds.coerceAtLeast(minDurationSeconds)
+        return copy(
+            maxDurationSeconds = maxDuration,
+            defaultDurationSeconds = defaultDurationSeconds.coerceIn(minDurationSeconds, maxDuration),
+            maxAddedSeconds = maxAddedSeconds.coerceAtLeast(minAddedSeconds),
+            maxTotalAddedSeconds = maxTotalAddedSeconds.coerceAtLeast(minAddedSeconds)
+        )
+    }
+}
 
 internal object FootballRefereeBroadcastRules {
     fun normalize(raw: String, maxLength: Int): String? = raw.trim()

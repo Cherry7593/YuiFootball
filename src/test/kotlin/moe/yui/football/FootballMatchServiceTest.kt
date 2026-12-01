@@ -29,6 +29,16 @@ class FootballMatchServiceTest {
     )
 
     @Test
+    fun `reversed configured duration bounds still admit the normalized default`() {
+        val raw = FootballMatchSettings(minDurationSeconds = 3600, maxDurationSeconds = 60)
+        val settings = raw.normalizedLimits()
+        assertEquals(3600L, settings.maxDurationSeconds)
+        assertEquals(3600L, settings.defaultDurationSeconds)
+        assertNotNull(FootballMatchService(settings).prepare(field))
+        assertEquals(FootballMatchSettings(), FootballMatchSettings().normalizedLimits())
+    }
+
+    @Test
     fun `preparing is unlimited candidates are stable and kickoff freezes nonempty rosters`() {
         val red = FootballMatchPlayer(UUID.fromString("00000000-0000-0000-0000-000000000002"), "beta")
         val redFirst = FootballMatchPlayer(UUID.fromString("00000000-0000-0000-0000-000000000001"), "Alpha")

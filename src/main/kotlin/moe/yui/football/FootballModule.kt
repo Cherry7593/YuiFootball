@@ -284,14 +284,7 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
             countdownKickoffPitch = finiteConfigDouble("match.countdown.kickoff-pitch", 1.2, 0.5, 2.0).toFloat(),
             resultDisplaySeconds = getConfigLong("match.result-display-seconds", 10L).coerceIn(1L, 60L),
             colors = matchColors
-        ).let { loaded ->
-            loaded.copy(
-                maxDurationSeconds = loaded.maxDurationSeconds.coerceAtLeast(loaded.minDurationSeconds),
-                defaultDurationSeconds = loaded.defaultDurationSeconds.coerceIn(loaded.minDurationSeconds, loaded.maxDurationSeconds),
-                maxAddedSeconds = loaded.maxAddedSeconds.coerceAtLeast(loaded.minAddedSeconds),
-                maxTotalAddedSeconds = loaded.maxTotalAddedSeconds.coerceAtLeast(loaded.minAddedSeconds)
-            )
-        }
+        ).normalizedLimits()
     }
 
     private fun doEnable() {
