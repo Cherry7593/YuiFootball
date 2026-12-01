@@ -208,6 +208,7 @@ internal class FootballBallLifecycleService(
             entries.values.forEach {
                 it.holdTask?.cancel()
                 it.stillTask?.cancel()
+                it.goalResetTask?.cancel()
                 it.temporary?.expiryTask?.cancel()
             }
             val result = entries.values.mapNotNull { it.entities }

@@ -232,6 +232,14 @@ class FootballBallAlignmentTest {
     }
 
     @Test
+    fun `stop cancels all retained ball task handles before discarding entries`() {
+        val stop = source("FootballBallLifecycleService.kt").substringAfter("fun stop() {").substringBefore("entries.clear()")
+        for (handle in listOf("holdTask", "stillTask", "goalResetTask", "expiryTask")) {
+            assertTrue(stop.contains("$handle?.cancel()"), "stop omitted $handle")
+        }
+    }
+
+    @Test
     fun `source contract keeps hitbox first shared frames lifecycle guards and accepted-only cancellation`() {
         val renderer = source("FootballBallRenderer.kt")
         val lifecycle = source("FootballBallLifecycleService.kt")
