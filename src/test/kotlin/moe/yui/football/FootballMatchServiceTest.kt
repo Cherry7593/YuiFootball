@@ -294,6 +294,23 @@ class FootballMatchServiceTest {
     }
 
     @Test
+    fun `match menu ignores empty and decorative slots and does not reinterpret stale phase controls`() {
+        assertTrue(FootballMatchGui.SLOT_FINISH in FootballMatchGui.MAIN_BORDER_SLOTS)
+        assertFalse(FootballMatchGuiPolicy.isControl(FootballMatchGuiPolicy.BORDER))
+        assertFalse(FootballMatchGuiPolicy.isControl(null))
+        assertTrue(FootballMatchGuiPolicy.isControl(org.bukkit.Material.TNT))
+        val first = assertNotNull(service.start(field, 60))
+        assertTrue(FootballMatchGuiPolicy.matchesView(first.generation, first.phase, first))
+        now += 3_000_000_000L
+        service.tick()
+        val running = assertNotNull(service.snapshot(field))
+        assertTrue(service.pause(field))
+        assertFalse(FootballMatchGuiPolicy.matchesView(running.generation, running.phase, service.snapshot(field)))
+        service.clear(field)
+        assertFalse(FootballMatchGuiPolicy.matchesView(first.generation, first.phase, service.start(field, 60)))
+    }
+
+    @Test
     fun `opening either color selector is not overwritten by main gui refresh`() {
         assertFalse(FootballMatchGuiPolicy.refreshMainAfter(FootballMatchGui.SLOT_RED_COLOR))
         assertFalse(FootballMatchGuiPolicy.refreshMainAfter(FootballMatchGui.SLOT_BLUE_COLOR))

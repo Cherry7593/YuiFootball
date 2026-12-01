@@ -40,6 +40,13 @@ internal object FootballMatchGuiPolicy {
         FootballMatchGui.SLOT_DURATION, FootballMatchGui.SLOT_ADD_CUSTOM, FootballMatchGui.SLOT_CLOSE
     )
     fun refreshMainAfter(slot: Int): Boolean = slot !in keepsSecondaryView
+
+    fun isControl(material: Material?): Boolean = material != null && material != Material.AIR && material != BORDER
+
+    fun matchesView(generation: Long, phase: FootballMatchPhase?, current: FootballMatchSnapshot?): Boolean =
+        generation == (current?.generation ?: 0L) && phase == current?.phase
+
+    val BORDER = Material.BLACK_STAINED_GLASS_PANE
 }
 
 internal class FootballMatchGui(private val module: FootballModule) : Listener {
@@ -109,7 +116,10 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
         val field = validContext(player, holder.fieldId) ?: run { player.closeInventory(); return }
         val service = module.matches()
         val current = service.snapshot(field.id)
-        if (holder.generation != (current?.generation ?: 0L)) { module.sendLiteralMsg(player, "match_context_changed"); open(player, field.id); return }
+        if (!FootballMatchGuiPolicy.matchesView(holder.generation, holder.phase, current)) {
+            module.sendLiteralMsg(player, "match_context_changed"); open(player, field.id); return
+        }
+        if (!FootballMatchGuiPolicy.isControl(event.currentItem?.type)) return
         val draft = drafts.computeIfAbsent(field.id) { defaultDraft() }
         when (event.rawSlot) {
             SLOT_RED_NAME -> openTextDialog(player, field.id, current?.generation ?: 0L, "match_dialog_red_title", current?.redTeam?.name ?: draft.red.name) { value ->
@@ -254,7 +264,7 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
     }
 
     private fun build(playerId: UUID, field: FootballField, snapshot: FootballMatchSnapshot?): Inventory {
-        val holder = Holder(playerId, field.id, snapshot?.generation ?: 0L)
+        val holder = Holder(playerId, field.id, snapshot?.generation ?: 0L, snapshot?.phase)
         val inv = Bukkit.createInventory(holder, 54, uiMessage("match_gui_title", "id" to field.id.value))
         holder.backingInventory = inv
         decorateBorder(inv, MAIN_BORDER_SLOTS)
@@ -406,7 +416,7 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
         meta.displayName(noItalic(name)); meta.lore(lore.map(::noItalic))
     } }
     private fun decorateBorder(inventory: Inventory, slots: Set<Int>) {
-        val pane = item(Material.BLACK_STAINED_GLASS_PANE, noItalic(Component.text(" ")))
+        val pane = item(FootballMatchGuiPolicy.BORDER, noItalic(Component.text(" ")))
         slots.forEach { inventory.setItem(it, pane.clone()) }
     }
     private fun uiMessage(key: String, vararg placeholders: Pair<String, String>): Component =
@@ -435,7 +445,7 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
         FootballMatchColor.LIGHT_PURPLE -> Material.MAGENTA_DYE; FootballMatchColor.WHITE -> Material.WHITE_DYE
         FootballMatchColor.GRAY -> Material.LIGHT_GRAY_DYE; FootballMatchColor.DARK_GRAY -> Material.GRAY_DYE
     }
-    private class Holder(val playerId: UUID, val fieldId: FootballFieldId, val generation: Long) : InventoryHolder {
+    private class Holder(val playerId: UUID, val fieldId: FootballFieldId, val generation: Long, val phase: FootballMatchPhase?) : InventoryHolder {
         lateinit var backingInventory: Inventory
         override fun getInventory() = backingInventory
     }
