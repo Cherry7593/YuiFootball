@@ -288,7 +288,10 @@ internal class FootballClickClaimState(
     private val claims = linkedSetOf<FootballClickClaim>()
 
     fun claim(value: FootballClickClaim): Boolean {
-        prune(value.playerTick)
+        // ticksLived is local to the player, not a shared server clock.
+        claims.removeIf {
+            it.playerId == value.playerId && value.playerTick.toLong() - it.playerTick > retentionTicks
+        }
         return claims.add(value)
     }
 
@@ -305,10 +308,4 @@ internal class FootballClickClaimState(
     }
 
     fun clear() = claims.clear()
-
-    private fun prune(currentTick: Int) {
-        claims.removeIf {
-            currentTick >= it.playerTick && currentTick - it.playerTick > retentionTicks
-        }
-    }
 }

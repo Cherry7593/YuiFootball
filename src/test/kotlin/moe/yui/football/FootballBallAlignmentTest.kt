@@ -187,6 +187,17 @@ class FootballBallAlignmentTest {
     }
 
     @Test
+    fun `players with different entity ages cannot expire each other's click claims`() {
+        val state = FootballClickClaimState()
+        val fresh = FootballClickClaim(UUID(0, 1), FootballFieldId("arena"), 1L, FootballClickActionFamily.PASS, 20)
+        assertTrue(state.claim(fresh))
+        assertTrue(state.claim(fresh.copy(playerId = UUID(0, 2), playerTick = 10_000)))
+        assertFalse(state.claim(fresh))
+        state.removePlayer(fresh.playerId)
+        assertTrue(state.claim(fresh))
+    }
+
+    @Test
     fun `click claims deduplicate one action family without suppressing another`() {
         val state = FootballClickClaimState()
         val player = UUID.randomUUID()
