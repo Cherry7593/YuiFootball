@@ -22,17 +22,15 @@ internal data class FootballRenderFrame(
 internal class FootballRenderLane<T>(
     private val sequenceOf: (T) -> Long
 ) {
+    private var newestSequence = Long.MIN_VALUE
     private var inFlight: T? = null
     private var pending: T? = null
 
     @Synchronized
     fun offer(value: T): T? {
         val sequence = sequenceOf(value)
-        val newest = maxOf(
-            inFlight?.let(sequenceOf) ?: Long.MIN_VALUE,
-            pending?.let(sequenceOf) ?: Long.MIN_VALUE
-        )
-        if (sequence <= newest) return null
+        if (sequence <= newestSequence) return null
+        newestSequence = sequence
         if (inFlight == null) {
             inFlight = value
             return value
@@ -53,6 +51,7 @@ internal class FootballRenderLane<T>(
 
     @Synchronized
     fun clear() {
+        newestSequence = Long.MIN_VALUE
         inFlight = null
         pending = null
     }

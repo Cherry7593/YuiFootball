@@ -44,6 +44,16 @@ class FootballBallAlignmentTest {
     }
 
     @Test
+    fun `idle render lane rejects delayed frames older than its last completed frame`() {
+        val lane = FootballRenderLane<Frame> { it.sequence }
+        assertEquals(Frame(5), lane.offer(Frame(5)))
+        assertNull(lane.complete(5))
+        assertNull(lane.offer(Frame(4)))
+        assertNull(lane.offer(Frame(5)))
+        assertEquals(Frame(6), lane.offer(Frame(6)))
+    }
+
+    @Test
     fun `render lane clear permits a new generation with a lower local sequence`() {
         val lane = FootballRenderLane<Frame> { it.sequence }
         assertEquals(Frame(20), lane.offer(Frame(20)))
