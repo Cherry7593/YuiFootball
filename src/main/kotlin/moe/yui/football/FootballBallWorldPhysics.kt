@@ -33,15 +33,15 @@ internal object FootballBallWorldPhysics {
                 FootballWorldTraceBounds.initialReach(radius, settings.physics.maxStepDistance)
             )
         ) return null
-        var grounded = state.grounded && FootballGroundContactRules.supported(
+        val initiallyGrounded = state.grounded && FootballGroundContactRules.supported(
             groundTop(world, state.position, radius)?.let { top -> state.position.y - radius - top },
             state.velocity.y,
             settings.physics.restSpeed
         )
         var velocity = if (applyForces) {
-            FootballBallPhysics.applyForces(state.velocity, grounded, settings.physics)
+            FootballBallPhysics.applyForces(state.velocity, initiallyGrounded, settings.physics)
         } else state.velocity.clone()
-        val preparedState = FootballMotionState(state.position, velocity.clone(), grounded, sleeping = false)
+        val preparedState = FootballMotionState(state.position, velocity.clone(), initiallyGrounded, sleeping = false)
         val intendedDistance = velocity.length() * timeScale
         if (!worldBlocksAccessible(world, state.position, radius + intendedDistance + settings.physics.maxStepDistance)) return null
         var position = state.position
@@ -69,7 +69,6 @@ internal object FootballBallWorldPhysics {
                 )
                 candidate = FootballBallPhysics.move(candidate, collision.normal.clone().multiply(collision.penetration + 1.0e-4))
                 velocity = FootballBallPhysics.reflect(velocity, collision.normal, settings.physics)
-                if (collision.normal.y > 0.5) grounded = true
             }
             if (!worldBlocksAccessible(world, candidate, radius)) return null
             if (!FootballWorldPenetrationRules.clear(
@@ -91,15 +90,14 @@ internal object FootballBallWorldPhysics {
         }
 
         if (!worldBlocksAccessible(world, position, radius + GROUND_PROBE)) return null
-        val top = groundTop(world, position, radius)
-        if (top != null) {
-            val gap = position.y - radius - top
-            if (FootballGroundContactRules.supported(gap, velocity.y, settings.physics.restSpeed)) {
-                position = position.copy(y = top + radius)
-                velocity.y = 0.0
-                grounded = true
-            } else grounded = false
-        } else grounded = false
+        val support = groundTop(world, position, radius)?.takeIf { top ->
+            FootballGroundContactRules.supported(position.y - radius - top, velocity.y, settings.physics.restSpeed)
+        }
+        val grounded = support != null
+        if (support != null) {
+            position = position.copy(y = support + radius)
+            velocity.y = 0.0
+        }
 
         val sleeping = FootballBallPhysics.shouldSleep(velocity, grounded, settings.physics.restSpeed)
         if (sleeping) velocity = Vector()
@@ -121,36 +119,18 @@ internal object FootballBallWorldPhysics {
         val position = state.position
         val rows = FootballStoppingGround.scanRows(position.y, radius, settings.stopping.maxGroundDrop, world.minHeight, world.maxHeight)
         if (rows.isEmpty()) return null
-        val boxes = collisionBoxes(
-            world,
-            floor(position.x - radius).toInt(), floor(position.x + radius).toInt(),
-            rows.first, rows.last,
-            floor(position.z - radius).toInt(), floor(position.z + radius).toInt()
-        )
-        return FootballStoppingGround.stopState(
-            state, radius, settings.stopping.maxGroundDrop, boxes
-        )
+        val boxes = collisionBoxes(world, position, radius, rows)
+        return FootballStoppingGround.stopState(state, radius, settings.stopping.maxGroundDrop, boxes)
     }
 
-    private fun collisionBoxes(world: World, center: FootballLocation, radius: Double): List<BoundingBox> =
-        collisionBoxes(
-            world,
-            floor(center.x - radius).toInt(), floor(center.x + radius).toInt(),
-            floor(center.y - radius).toInt(), floor(center.y + radius).toInt(),
-            floor(center.z - radius).toInt(), floor(center.z + radius).toInt()
-        )
-
     private fun collisionBoxes(
-        world: World,
-        minX: Int,
-        maxX: Int,
-        minY: Int,
-        maxY: Int,
-        minZ: Int,
-        maxZ: Int
+        world: World, center: FootballLocation, radius: Double,
+        rows: IntRange = floor(center.y - radius).toInt()..floor(center.y + radius).toInt()
     ): List<BoundingBox> {
+        val xs = floor(center.x - radius).toInt()..floor(center.x + radius).toInt()
+        val zs = floor(center.z - radius).toInt()..floor(center.z + radius).toInt()
         val result = mutableListOf<BoundingBox>()
-        for (x in minX..maxX) for (y in minY..maxY) for (z in minZ..maxZ) {
+        for (x in xs) for (y in rows) for (z in zs) {
             val block = world.getBlockAt(x, y, z)
             block.collisionShape.boundingBoxes.forEach { result += FootballBallPlacement.worldBox(x, y, z, it) }
         }
