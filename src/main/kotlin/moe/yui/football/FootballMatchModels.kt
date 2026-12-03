@@ -1,5 +1,6 @@
 package moe.yui.football
 
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.GameMode
 import org.bukkit.Color
 import java.util.UUID
@@ -15,9 +16,11 @@ internal enum class FootballMatchSide { RED, BLUE;
     }
 }
 
-internal enum class FootballMatchColor(val configName: String) {
-    RED("red"), BLUE("blue"), YELLOW("yellow"), GREEN("green"), GOLD("gold"),
-    AQUA("aqua"), LIGHT_PURPLE("light_purple"), WHITE("white"), GRAY("gray"), DARK_GRAY("dark_gray");
+internal enum class FootballMatchColor(val configName: String, val textColor: NamedTextColor) {
+    RED("red", NamedTextColor.RED), BLUE("blue", NamedTextColor.BLUE),
+    YELLOW("yellow", NamedTextColor.YELLOW), GREEN("green", NamedTextColor.GREEN), GOLD("gold", NamedTextColor.GOLD),
+    AQUA("aqua", NamedTextColor.AQUA), LIGHT_PURPLE("light_purple", NamedTextColor.LIGHT_PURPLE),
+    WHITE("white", NamedTextColor.WHITE), GRAY("gray", NamedTextColor.GRAY), DARK_GRAY("dark_gray", NamedTextColor.DARK_GRAY);
 
     companion object {
         fun parse(raw: String): FootballMatchColor? = entries.firstOrNull { it.configName.equals(raw, true) }

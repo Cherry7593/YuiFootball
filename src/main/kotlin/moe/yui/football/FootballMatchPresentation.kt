@@ -90,17 +90,7 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         val title = message(titleKey, *placeholders)
         val subtitle = message(subtitleKey, *placeholders)
         val chat = message(chatKey, *placeholders)
-        module.onlinePlayerIds().forEach { playerId ->
-            module.runPlayerIfOnline(playerId) { player ->
-                if (!FootballMatchAudiencePolicy.contains(field, FootballLocation.from(player.location))) return@runPlayerIfOnline
-                player.showTitle(Title.title(
-                    title,
-                    subtitle,
-                    Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(2), Duration.ofMillis(500))
-                ))
-                player.sendMessage(chat)
-            }
-        }
+        sendFieldNotice(field, title, subtitle, chat)
     }
 
     fun announceRefereeBroadcast(fieldId: FootballFieldId, refereeName: String, content: String) {
@@ -153,6 +143,10 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         val title = renderTemplate(module.getMessage(titleKey), placeholders)
         val subtitle = renderTemplate(module.getMessage(subtitleKey), placeholders)
         val chat = renderTemplate(module.getMessage(chatKey), placeholders)
+        sendFieldNotice(field, title, subtitle, chat)
+    }
+
+    private fun sendFieldNotice(field: FootballField, title: Component, subtitle: Component, chat: Component) {
         module.onlinePlayerIds().forEach { playerId ->
             module.runPlayerIfOnline(playerId) { player ->
                 if (!FootballMatchAudiencePolicy.contains(field, FootballLocation.from(player.location))) return@runPlayerIfOnline
@@ -299,10 +293,7 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         lines: List<FootballMatchGoalLine>, unknown: Int
     ) {
         if (lines.isEmpty() && unknown <= 0) return
-        target += noItalic(module.getMessageComponent(
-            key,
-            "team" to TextReplacement.ComponentValue(Component.text(team.name, textColor(team.color))),
-        ))
+        target += teamSectionHeading(key, team)
         lines.forEach { line ->
             var component = noItalic(Component.text("  ${line.player.playerName} ×${line.player.count}", NamedTextColor.GRAY))
             if (line.ownGoal) component = component.append(message("match_report_own_goal_suffix"))
@@ -327,10 +318,7 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         target: MutableList<Component>, key: String, team: FootballMatchTeam, players: List<FootballMatchPlayerCount>
     ) {
         if (players.isEmpty()) return
-        target += noItalic(module.getMessageComponent(
-            key,
-            "team" to TextReplacement.ComponentValue(Component.text(team.name, textColor(team.color))),
-        ))
+        target += teamSectionHeading(key, team)
         players.forEach { target += noItalic(Component.text("  ${it.playerName} ×${it.count}", NamedTextColor.GRAY)) }
     }
 
@@ -343,17 +331,13 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         else -> noItalic(Component.text(module.getMessage("match_report_draw"), NamedTextColor.GOLD))
     }
 
-    private fun team(team: FootballMatchTeam) = noItalic(Component.text(team.name, textColor(team.color)))
+    private fun teamSectionHeading(key: String, team: FootballMatchTeam) = noItalic(module.getMessageComponent(
+        key, "team" to TextReplacement.ComponentValue(Component.text(team.name, team.color.textColor))
+    ))
+    private fun team(team: FootballMatchTeam) = noItalic(Component.text(team.name, team.color.textColor))
     private fun message(key: String, vararg placeholders: Pair<String, String>): Component =
         noItalic(module.getLiteralMessageComponent(key, *placeholders))
     private fun noItalic(component: Component): Component = component.decoration(TextDecoration.ITALIC, false)
-    private fun textColor(color: FootballMatchColor): NamedTextColor = when (color) {
-        FootballMatchColor.RED -> NamedTextColor.RED; FootballMatchColor.BLUE -> NamedTextColor.BLUE
-        FootballMatchColor.YELLOW -> NamedTextColor.YELLOW; FootballMatchColor.GREEN -> NamedTextColor.GREEN
-        FootballMatchColor.GOLD -> NamedTextColor.GOLD; FootballMatchColor.AQUA -> NamedTextColor.AQUA
-        FootballMatchColor.LIGHT_PURPLE -> NamedTextColor.LIGHT_PURPLE; FootballMatchColor.WHITE -> NamedTextColor.WHITE
-        FootballMatchColor.GRAY -> NamedTextColor.GRAY; FootballMatchColor.DARK_GRAY -> NamedTextColor.DARK_GRAY
-    }
     private fun barColor(phase: FootballMatchPhase) = when (phase) {
         FootballMatchPhase.PREPARING -> BossBar.Color.BLUE
         FootballMatchPhase.COUNTDOWN, FootballMatchPhase.PAUSED -> BossBar.Color.YELLOW

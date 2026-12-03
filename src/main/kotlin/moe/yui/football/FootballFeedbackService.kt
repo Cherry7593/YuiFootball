@@ -36,8 +36,8 @@ internal object FootballOutFeedbackPolicy {
     fun playerColor(snapshot: FootballMatchSnapshot?, playerId: UUID?): NamedTextColor? {
         if (playerId == null) return null
         return when (snapshot?.roster?.sideOf(playerId)) {
-            FootballMatchSide.RED -> snapshot.redTeam.color.namedTextColor()
-            FootballMatchSide.BLUE -> snapshot.blueTeam.color.namedTextColor()
+            FootballMatchSide.RED -> snapshot.redTeam.color.textColor
+            FootballMatchSide.BLUE -> snapshot.blueTeam.color.textColor
             null -> null
         }
     }
@@ -57,19 +57,6 @@ internal object FootballOutFeedbackPolicy {
         NamedTextColor.BLUE -> '9'
         NamedTextColor.LIGHT_PURPLE -> 'd'
         else -> 'f'
-    }
-
-    private fun FootballMatchColor.namedTextColor(): NamedTextColor = when (this) {
-        FootballMatchColor.RED -> NamedTextColor.RED
-        FootballMatchColor.BLUE -> NamedTextColor.BLUE
-        FootballMatchColor.YELLOW -> NamedTextColor.YELLOW
-        FootballMatchColor.GREEN -> NamedTextColor.GREEN
-        FootballMatchColor.GOLD -> NamedTextColor.GOLD
-        FootballMatchColor.AQUA -> NamedTextColor.AQUA
-        FootballMatchColor.LIGHT_PURPLE -> NamedTextColor.LIGHT_PURPLE
-        FootballMatchColor.WHITE -> NamedTextColor.WHITE
-        FootballMatchColor.GRAY -> NamedTextColor.GRAY
-        FootballMatchColor.DARK_GRAY -> NamedTextColor.DARK_GRAY
     }
 }
 

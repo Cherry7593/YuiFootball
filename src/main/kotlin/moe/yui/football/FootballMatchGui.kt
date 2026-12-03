@@ -255,7 +255,7 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
                 else -> "match_gui_color_select"
             }
             inv.setItem(slot, item(colorMaterial(color),
-                Component.text(colorName(color), textColor(color)).decorate(TextDecoration.BOLD),
+                Component.text(colorName(color), color.textColor).decorate(TextDecoration.BOLD),
                 listOf(uiMessage(state))))
         }
         inv.setItem(SLOT_COLOR_RETURN, item(Material.ARROW, uiMessage("match_gui_return")))
@@ -285,10 +285,8 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
             Material.LIME_CONCRETE, uiMessage("match_gui_prepare"), listOf(uiMessage("match_gui_prepare_lore"))
         ))
         if (snapshot?.phase == FootballMatchPhase.PREPARING) {
-            inv.setItem(SLOT_RED_SCORE, item(Material.RED_WOOL, uiMessage("match_gui_ready_red", "count" to snapshot.candidates.red.size.toString()),
-                snapshot.candidates.red.map { noItalic(Component.text(it.playerName, NamedTextColor.GRAY)) }.ifEmpty { listOf(uiMessage("match_gui_ready_empty")) }))
-            inv.setItem(SLOT_BLUE_SCORE, item(Material.BLUE_WOOL, uiMessage("match_gui_ready_blue", "count" to snapshot.candidates.blue.size.toString()),
-                snapshot.candidates.blue.map { noItalic(Component.text(it.playerName, NamedTextColor.GRAY)) }.ifEmpty { listOf(uiMessage("match_gui_ready_empty")) }))
+            inv.setItem(SLOT_RED_SCORE, readyItem(Material.RED_WOOL, "match_gui_ready_red", snapshot.candidates.red))
+            inv.setItem(SLOT_BLUE_SCORE, readyItem(Material.BLUE_WOOL, "match_gui_ready_blue", snapshot.candidates.blue))
             inv.setItem(SLOT_START, item(Material.LIME_CONCRETE, uiMessage("match_gui_kickoff"), listOf(uiMessage("match_gui_kickoff_lore"))))
             inv.setItem(SLOT_FINISH, item(Material.RED_CONCRETE, uiMessage("match_gui_cancel_prepare"), listOf(uiMessage("match_gui_cancel_prepare_lore"))))
         }
@@ -399,7 +397,7 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
     private fun defaultDraft() = Draft(FootballMatchTeam(module.getMessage("match_default_red"), FootballMatchColor.RED), FootballMatchTeam(module.getMessage("match_default_blue"), FootballMatchColor.BLUE), module.matchSettings().defaultDurationSeconds)
     private fun teamItem(material: Material, team: FootballMatchTeam, side: FootballMatchSide): ItemStack = item(
         material,
-        Component.text(team.name, textColor(team.color)).decorate(TextDecoration.BOLD),
+        Component.text(team.name, team.color.textColor).decorate(TextDecoration.BOLD),
         listOf(uiMessage(if (side == FootballMatchSide.RED) "match_gui_red_side" else "match_gui_blue_side"), uiMessage("match_gui_edit_name"))
     )
     private fun colorItem(color: FootballMatchColor): ItemStack = item(
@@ -407,14 +405,15 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
         uiMessage("match_gui_color", "color" to colorName(color)),
         listOf(uiMessage("match_gui_color_action"))
     )
+    private fun readyItem(material: Material, key: String, players: List<FootballMatchPlayer>): ItemStack = item(
+        material, uiMessage(key, "count" to players.size.toString()),
+        players.map { noItalic(Component.text(it.playerName, NamedTextColor.GRAY)) }.ifEmpty { listOf(uiMessage("match_gui_ready_empty")) }
+    )
     private fun scoreItem(side: FootballMatchSide, score: Int): ItemStack = item(
         if (side == FootballMatchSide.RED) Material.REDSTONE else Material.LAPIS_LAZULI,
         uiMessage(if (side == FootballMatchSide.RED) "match_gui_red_score" else "match_gui_blue_score"),
         listOf(uiMessage("match_gui_score_value", "score" to score.toString()), uiMessage("match_gui_score_click"))
     )
-    private fun item(material: Material, name: Component, lore: List<Component> = emptyList()) = ItemStack(material).also { stack -> stack.editMeta { meta ->
-        meta.displayName(noItalic(name)); meta.lore(lore.map(::noItalic))
-    } }
     private fun decorateBorder(inventory: Inventory, slots: Set<Int>) {
         val pane = item(FootballMatchGuiPolicy.BORDER, noItalic(Component.text(" ")))
         slots.forEach { inventory.setItem(it, pane.clone()) }
@@ -431,13 +430,6 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
         FootballMatchPhase.AWAITING_DECISION -> "match_phase_decision"
     })
     private fun colorName(color: FootballMatchColor): String = module.getMessage("match_color_${color.configName}")
-    private fun textColor(color: FootballMatchColor): NamedTextColor = when (color) {
-        FootballMatchColor.RED -> NamedTextColor.RED; FootballMatchColor.BLUE -> NamedTextColor.BLUE
-        FootballMatchColor.YELLOW -> NamedTextColor.YELLOW; FootballMatchColor.GREEN -> NamedTextColor.GREEN
-        FootballMatchColor.GOLD -> NamedTextColor.GOLD; FootballMatchColor.AQUA -> NamedTextColor.AQUA
-        FootballMatchColor.LIGHT_PURPLE -> NamedTextColor.LIGHT_PURPLE; FootballMatchColor.WHITE -> NamedTextColor.WHITE
-        FootballMatchColor.GRAY -> NamedTextColor.GRAY; FootballMatchColor.DARK_GRAY -> NamedTextColor.DARK_GRAY
-    }
     private fun colorMaterial(color: FootballMatchColor): Material = when (color) {
         FootballMatchColor.RED -> Material.RED_DYE; FootballMatchColor.BLUE -> Material.BLUE_DYE
         FootballMatchColor.YELLOW -> Material.YELLOW_DYE; FootballMatchColor.GREEN -> Material.GREEN_DYE

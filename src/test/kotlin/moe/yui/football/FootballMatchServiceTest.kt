@@ -83,6 +83,31 @@ class FootballMatchServiceTest {
     }
 
     @Test
+    fun `late roster collection cannot overwrite or kick off a replacement preparation`() {
+        val stale = assertNotNull(service.prepare(field)).generation
+        assertTrue(service.cancelPreparation(field, stale))
+        val replacement = assertNotNull(service.prepare(field)).generation
+        val red = FootballMatchPlayer(UUID(0, 1), "Red")
+        val blue = FootballMatchPlayer(UUID(0, 2), "Blue")
+        val preview = FootballMatchRoster(listOf(red), listOf(blue))
+        val oldCollection = FootballMatchRoster(listOf(blue), listOf(red))
+        assertTrue(service.updateCandidates(field, replacement, preview))
+        val before = service.snapshot(field)
+        assertFalse(service.updateCandidates(field, stale, oldCollection))
+        assertFalse(service.confirmKickoff(field, stale, oldCollection))
+        assertEquals(before, service.snapshot(field))
+    }
+
+    @Test
+    fun `idle and preparing menus invalidate each other even before kickoff`() {
+        assertTrue(FootballMatchGuiPolicy.matchesView(0L, null, service.snapshot(field)))
+        val prepared = assertNotNull(service.prepare(field))
+        assertFalse(FootballMatchGuiPolicy.matchesView(0L, null, prepared))
+        assertTrue(service.cancelPreparation(field, prepared.generation))
+        assertFalse(FootballMatchGuiPolicy.matchesView(prepared.generation, prepared.phase, service.snapshot(field)))
+    }
+
+    @Test
     fun `countdown emits three two one once and running status once per minute`() {
         val red = FootballMatchPlayer(UUID.randomUUID(), "Red")
         val blue = FootballMatchPlayer(UUID.randomUUID(), "Blue")

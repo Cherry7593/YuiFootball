@@ -1,6 +1,7 @@
 package moe.yui.football
 
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -12,6 +13,13 @@ import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import java.util.UUID
+
+internal fun item(material: Material, name: Component, lore: List<Component> = emptyList()) = ItemStack(material).also { stack ->
+    stack.editMeta { meta ->
+        meta.displayName(name.decoration(TextDecoration.ITALIC, false))
+        meta.lore(lore.map { it.decoration(TextDecoration.ITALIC, false) })
+    }
+}
 
 internal class FootballFieldGui(private val module: FootballModule) : Listener {
     fun openCurrent(player: Player) {
@@ -120,12 +128,8 @@ internal class FootballFieldGui(private val module: FootballModule) : Listener {
     }
 
     private fun toggle(material: Material, name: String, enabled: Boolean) = item(material, name, listOf(module.getMessage(if (enabled) "gui_on" else "gui_off")))
-    private fun item(material: Material, name: String, lore: List<String> = emptyList()) = ItemStack(material).also { stack ->
-        stack.editMeta { meta ->
-            meta.displayName(Component.text(name).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false))
-            meta.lore(lore.map { Component.text(it).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false) })
-        }
-    }
+    private fun item(material: Material, name: String, lore: List<String> = emptyList()) =
+        item(material, Component.text(name), lore.map { Component.text(it) })
 
     private class Holder(val playerId: UUID, val fieldId: FootballFieldId) : InventoryHolder {
         lateinit var backingInventory: Inventory
