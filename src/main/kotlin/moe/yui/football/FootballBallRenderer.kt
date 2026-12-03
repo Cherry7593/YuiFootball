@@ -39,7 +39,13 @@ internal class FootballBallRenderer(private val module: FootballModule) {
         val guard: () -> Boolean,
         val onPublished: () -> Boolean,
         val onFailure: () -> Unit
-    )
+    ) {
+        val entity: Entity
+            get() = when (kind) {
+                RenderEntityKind.VISUAL -> entities.visual
+                RenderEntityKind.HITBOX -> entities.hitbox
+            }
+    }
 
     private val markerKey = NamespacedKey(module.plugin(), "football_entity")
     private val fieldKey = NamespacedKey(module.plugin(), "football_field")
@@ -54,6 +60,7 @@ internal class FootballBallRenderer(private val module: FootballModule) {
         fieldSkin: FootballFieldSkinOverride? = null,
         profileOverride: PlayerProfile? = null
     ): FootballBallEntities {
+        val scale = (settings.visualDiameter / FIXED_ITEM_BASE_DIAMETER).toFloat()
         val visual = location.world.spawn(location, ItemDisplay::class.java) { display ->
             display.isPersistent = false
             display.itemDisplayTransform = ItemDisplay.ItemDisplayTransform.FIXED
@@ -66,7 +73,6 @@ internal class FootballBallRenderer(private val module: FootballModule) {
             display.interpolationDuration = 1
             display.teleportDuration = 1
             display.setItemStack(createBallItem(settings, fieldSkin, profileOverride))
-            val scale = (settings.visualDiameter / FIXED_ITEM_BASE_DIAMETER).toFloat()
             display.transformation = Transformation(Vector3f(), Quaternionf(), Vector3f(scale), Quaternionf())
             mark(display, fieldId, VISUAL_ROLE)
         }
@@ -80,7 +86,6 @@ internal class FootballBallRenderer(private val module: FootballModule) {
                 mark(interaction, fieldId, HITBOX_ROLE)
             }
         }.getOrElse { visual.remove(); throw it }
-        val scale = (settings.visualDiameter / FIXED_ITEM_BASE_DIAMETER).toFloat()
         return FootballBallEntities(visual, hitbox, settings.shoot.hitboxHeight / 2.0, scale)
     }
 
@@ -144,11 +149,7 @@ internal class FootballBallRenderer(private val module: FootballModule) {
     }
 
     private fun offer(request: EntityRenderRequest) {
-        val entityId = when (request.kind) {
-            RenderEntityKind.VISUAL -> request.entities.visual.uniqueId
-            RenderEntityKind.HITBOX -> request.entities.hitbox.uniqueId
-        }
-        val lane = lanes.computeIfAbsent(laneKey(entityId, request.kind)) {
+        val lane = lanes.computeIfAbsent(laneKey(request.entity.uniqueId, request.kind)) {
             FootballRenderLane { it.frame.sequence }
         }
         lane.offer(request)?.let { dispatch(lane, it) }
@@ -162,11 +163,7 @@ internal class FootballBallRenderer(private val module: FootballModule) {
             complete(lane, request)
             return
         }
-        val entity = when (request.kind) {
-            RenderEntityKind.VISUAL -> request.entities.visual
-            RenderEntityKind.HITBOX -> request.entities.hitbox
-        }
-        val task = module.runBallEntity(entity) { current ->
+        val task = module.runBallEntity(request.entity) { current ->
             if (!request.guard()) {
                 complete(lane, request)
                 return@runBallEntity
