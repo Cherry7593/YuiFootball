@@ -175,6 +175,16 @@ class FootballBallStoppingTest {
     }
 
     @Test
+    fun `a tangent wall allows a ground stop but a protruding wall does not`() {
+        val state = movingState().copy(position = ball.copy(y = 2.0))
+        val support = BoundingBox(4.0, 0.0, 4.0, 6.0, 1.0, 6.0)
+        fun stop(wallX: Double) = FootballStoppingGround.stopState(state, 0.5, 0.5,
+            listOf(support, BoundingBox(wallX, 1.0, 4.0, 6.0, 3.0, 6.0)))
+        assertEquals(FootballMotionState(ball.copy(y = 1.5), Vector(), grounded = true, sleeping = true), stop(5.5))
+        assertNull(stop(5.499))
+    }
+
+    @Test
     fun `ground search uses nearest safe surface and inclusive maximum drop`() {
         val position = ball.copy(y = 2.0)
         val lower = BoundingBox(4.0, 0.0, 4.0, 6.0, 0.6, 6.0)

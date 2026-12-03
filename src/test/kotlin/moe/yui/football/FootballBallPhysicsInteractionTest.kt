@@ -139,6 +139,18 @@ class FootballBallPhysicsInteractionTest {
         assertEquals(0.18, result.state.velocity.y, 1.0e-9)
     }
 
+    @Test fun `diagonal dribbling caps the combined horizontal change and preserves lift`() {
+        val player = snapshot(UUID.randomUUID(), 4.7, 4.6, 5.0, 5.0, false)
+        val result = FootballBallInteraction.resolvePlayers(
+            FootballMotionState(ball, Vector(0.0, 0.18, 0.0)), field, listOf(player), setOf(player.playerId), settings
+        )
+        // 3:4 的水平移动共用一次 0.12 的限幅，而不是每个轴各限一次。
+        assertEquals(0.072, result.state.velocity.x, 1.0e-9)
+        assertEquals(0.096, result.state.velocity.z, 1.0e-9)
+        assertEquals(0.18, result.state.velocity.y, 1.0e-9)
+        assertEquals(player.playerId, result.touches.single().playerId)
+    }
+
     @Test fun `twenty walking ticks do not overtake or drop the ball`() {
         val player = UUID.randomUUID()
         var playerX = 5.0
