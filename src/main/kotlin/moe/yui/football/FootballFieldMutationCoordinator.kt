@@ -31,19 +31,12 @@ internal class FootballFieldMutationCoordinator(
     }
 
     fun disableAndArchive(id: FootballFieldId): Result<File> = serialized {
-        val disabled = repository.update(id) { current -> current.copy(enabled = false) }
-        if (disabled.isFailure) return@serialized Result.failure(disabled.exceptionOrNull()!!)
-        reconcileCurrent(id)
-
-        val archived = repository.archive(id)
-        if (archived.isSuccess) reconcileCurrent(id)
-        archived
+        update(id) { it.copy(enabled = false) }.getOrElse { return@serialized Result.failure(it) }
+        archive(id)
     }
 
     private fun <T> commit(id: FootballFieldId, operation: () -> Result<T>): Result<T> = serialized {
-        val result = operation()
-        if (result.isSuccess) reconcileCurrent(id)
-        result
+        operation().onSuccess { reconcileCurrent(id) }
     }
 
     private fun reconcileCurrent(id: FootballFieldId) {

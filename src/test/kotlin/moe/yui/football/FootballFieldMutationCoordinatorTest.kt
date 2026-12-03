@@ -109,7 +109,7 @@ class FootballFieldMutationCoordinatorTest {
         assertFalse(YamlConfiguration.loadConfiguration(
             dir.resolve("fields/main.yml").toFile()
         ).getBoolean("enabled", true))
-        assertFalse(reconciled.last()!!.enabled)
+        assertEquals(listOf<FootballField?>(field, field.copy(enabled = false)), reconciled)
     }
 
     @Test
