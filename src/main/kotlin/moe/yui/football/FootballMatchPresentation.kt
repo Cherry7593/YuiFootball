@@ -5,9 +5,6 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.title.Title
-import org.bukkit.NamespacedKey
-import org.bukkit.Registry
-import org.bukkit.Sound
 import org.bukkit.SoundCategory
 import java.time.Duration
 import java.util.UUID
@@ -301,11 +298,6 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
             target += component
         }
         if (unknown > 0) target += noItalic(Component.text("  ${module.getMessage("match_unknown_player")} ×$unknown", NamedTextColor.GRAY))
-    }
-
-    private fun resolveSound(raw: String): Sound? {
-        val key = NamespacedKey.fromString(raw.lowercase())
-        return key?.let(Registry.SOUNDS::get) ?: runCatching { Sound.valueOf(raw.uppercase()) }.getOrNull()
     }
 
     private fun addSimplePlayerSection(target: MutableList<Component>, key: String, players: List<FootballMatchPlayerCount>) {

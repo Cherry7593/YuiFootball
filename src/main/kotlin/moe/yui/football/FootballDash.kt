@@ -2,10 +2,7 @@ package moe.yui.football
 
 import moe.yui.football.FootballNumericConfigRules.bounded
 import org.bukkit.GameMode
-import org.bukkit.NamespacedKey
 import org.bukkit.Particle
-import org.bukkit.Registry
-import org.bukkit.Sound
 import org.bukkit.SoundCategory
 import org.bukkit.entity.Player
 import org.bukkit.util.Vector
@@ -452,11 +449,6 @@ internal class FootballDashService(private val module: FootballModule) {
                 )
             }
         }
-    }
-
-    private fun resolveSound(raw: String): Sound? {
-        val key = NamespacedKey.fromString(raw.lowercase())
-        return key?.let(Registry.SOUNDS::get) ?: runCatching { Sound.valueOf(raw.uppercase()) }.getOrNull()
     }
 
     private fun isCurrent(expectedGeneration: Long): Boolean = running && generation.get() == expectedGeneration

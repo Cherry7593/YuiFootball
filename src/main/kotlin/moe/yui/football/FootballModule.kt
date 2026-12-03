@@ -5,9 +5,6 @@ import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.GameMode
 import org.bukkit.Material
-import org.bukkit.NamespacedKey
-import org.bukkit.Registry
-import org.bukkit.Sound
 import org.bukkit.SoundCategory
 import org.bukkit.World
 import net.kyori.adventure.text.Component
@@ -541,10 +538,7 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
         runCatching { plugin.scheduler.runGlobal(action) }
     }
     fun playBallKick(location: Location, settings: FootballKickSoundSettings) {
-        val key = NamespacedKey.fromString(settings.sound.lowercase())
-        val sound = key?.let(Registry.SOUNDS::get)
-            ?: runCatching { Sound.valueOf(settings.sound.uppercase()) }.getOrNull()
-            ?: return
+        val sound = resolveSound(settings.sound) ?: return
         location.world.playSound(location, sound, SoundCategory.PLAYERS, settings.volume, settings.pitch)
     }
     fun onlinePlayerIds(): List<UUID> = Bukkit.getOnlinePlayers().map { it.uniqueId }

@@ -362,9 +362,9 @@ internal class FootballFeedbackService(
             location.world.spawnParticle(particle, location, settings.goalParticleCount, 0.6, 0.6, 0.6, 0.04)
         }
     }
+}
 
-    private fun resolveSound(raw: String): Sound? {
-        val key = NamespacedKey.fromString(raw.lowercase())
-        return key?.let(Registry.SOUNDS::get) ?: runCatching { Sound.valueOf(raw.uppercase()) }.getOrNull()
-    }
+internal fun resolveSound(raw: String): Sound? {
+    val key = NamespacedKey.fromString(raw.lowercase())
+    return key?.let(Registry.SOUNDS::get) ?: runCatching { Sound.valueOf(raw.uppercase()) }.getOrNull()
 }
