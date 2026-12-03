@@ -283,9 +283,7 @@ internal object FootballStoppingGround {
         candidateYs.forEach { candidateY ->
             val candidate = position.copy(y = candidateY)
             val collisionRadius = (radius - EPSILON).coerceAtLeast(0.0)
-            if (boxes.none { FootballBallPhysics.sphereBoxCollision(candidate, collisionRadius, it) != null }) {
-                return candidate
-            }
+            if (FootballWorldPenetrationRules.clear(candidate, collisionRadius, boxes)) return candidate
         }
         return null
     }

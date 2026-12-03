@@ -262,6 +262,8 @@ class FootballBallPhysicsInteractionTest {
         assertTrue(FootballWorldPenetrationRules.clear(center, 0.3, emptyList()))
         assertTrue(FootballWorldPenetrationRules.clear(center, 0.3, listOf(tangent)))
         assertFalse(FootballWorldPenetrationRules.clear(center, 0.3, listOf(penetrating)))
+        assertTrue(FootballBallHolding.releaseClear(center, 0.3, listOf(tangent)))
+        assertFalse(FootballBallHolding.releaseClear(center, 0.3, listOf(penetrating)))
         assertFalse(
             FootballWorldPenetrationRules.clear(
                 center,

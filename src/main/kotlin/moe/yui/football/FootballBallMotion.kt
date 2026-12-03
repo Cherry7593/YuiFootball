@@ -36,6 +36,13 @@ internal data class FootballMotionSegment(
     }
 }
 
+internal fun List<FootballMotionSegment>.acceptedThrough(segmentIndex: Int, time: Double): List<FootballMotionSegment> = buildList {
+    for ((index, segment) in this@acceptedThrough.withIndex()) {
+        if (index > segmentIndex) break
+        add(if (index == segmentIndex) segment.clippedAt(time) else segment)
+    }
+}
+
 internal data class FootballWorldStep(
     val preparedState: FootballMotionState,
     val state: FootballMotionState,

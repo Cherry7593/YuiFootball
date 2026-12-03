@@ -326,13 +326,7 @@ internal object FootballBallInteraction {
         val touches = if (influence > EPSILON) {
             listOf(FootballTouchCandidate(candidate.snapshot.playerId, candidate.snapshot.playerName, influence))
         } else emptyList()
-        val acceptedSegments = ArrayList<FootballMotionSegment>(candidate.segmentIndex + 1)
-        segments.forEachIndexed { index, segment ->
-            when {
-                index < candidate.segmentIndex -> acceptedSegments += segment
-                index == candidate.segmentIndex -> acceptedSegments += segment.clippedAt(candidate.time)
-            }
-        }
+        val acceptedSegments = segments.acceptedThrough(candidate.segmentIndex, candidate.time)
         val contactSeed = previousContacts + candidate.snapshot.playerId
         return FootballPlayerCollisionResult(
             response,
@@ -360,15 +354,7 @@ internal object FootballBallInteraction {
         ballEnd: FootballLocation,
         snapshot: FootballPlayerSnapshot,
         settings: FootballBallSettings
-    ): Boolean {
-        if (ballStart.world != ballEnd.world || ballStart.world != snapshot.current.world) return false
-        return sweep(
-            FootballMotionSegment(ballStart, ballEnd, 0.0, 1.0),
-            snapshot,
-            settings,
-            0
-        ) != null
-    }
+    ): Boolean = sweepTick(ballStart, ballEnd, snapshot, settings) != null
 
     fun sweptEligibleOverlaps(
         field: FootballField,
@@ -379,14 +365,18 @@ internal object FootballBallInteraction {
         allowTotalArea: Boolean = false,
         scope: FootballInteractionScope = FootballInteractionScope.FIELD
     ): Boolean {
-        if (ballStart.world != ballEnd.world || ballStart.world != snapshot.current.world) return false
-        val candidate = sweep(
-            FootballMotionSegment(ballStart, ballEnd, 0.0, 1.0),
-            snapshot,
-            settings,
-            0
-        ) ?: return false
+        val candidate = sweepTick(ballStart, ballEnd, snapshot, settings) ?: return false
         return eligible(field, candidate.playerPosition, snapshot.gameMode, allowTotalArea, scope)
+    }
+
+    private fun sweepTick(
+        ballStart: FootballLocation,
+        ballEnd: FootballLocation,
+        snapshot: FootballPlayerSnapshot,
+        settings: FootballBallSettings
+    ): SweepCandidate? {
+        if (ballStart.world != ballEnd.world || ballStart.world != snapshot.current.world) return null
+        return sweep(FootballMotionSegment(ballStart, ballEnd, 0.0, 1.0), snapshot, settings, 0)
     }
 
     fun contactsAt(
@@ -667,7 +657,7 @@ internal object FootballBallInteraction {
     private fun horizontalDifference(first: Vector, second: Vector): Double {
         val dx = second.x - first.x
         val dz = second.z - first.z
-        return kotlin.math.sqrt(dx * dx + dz * dz)
+        return sqrt(dx * dx + dz * dz)
     }
 }
 
@@ -823,5 +813,5 @@ internal object FootballBallHolding {
             holder.token == lease.token && holder.playerId == lease.playerId
 
     fun releaseClear(center: FootballLocation, radius: Double, boxes: Collection<BoundingBox>): Boolean =
-        boxes.none { FootballBallPhysics.sphereBoxCollision(center, radius, it) != null }
+        FootballWorldPenetrationRules.clear(center, radius, boxes)
 }

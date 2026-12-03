@@ -89,14 +89,7 @@ internal object FootballGoalDetector {
     fun throughEntry(
         segments: List<FootballMotionSegment>,
         entry: FootballGoalEntry
-    ): List<FootballMotionSegment> = buildList {
-        segments.forEachIndexed { index, segment ->
-            when {
-                index < entry.segmentIndex -> add(segment)
-                index == entry.segmentIndex -> add(segment.clippedAt(entry.time))
-            }
-        }
-    }
+    ): List<FootballMotionSegment> = segments.acceptedThrough(entry.segmentIndex, entry.time)
 
     fun intersects(cuboid: FootballCuboid, start: FootballLocation, end: FootballLocation): Boolean =
         intersectionTime(cuboid, start, end) != null

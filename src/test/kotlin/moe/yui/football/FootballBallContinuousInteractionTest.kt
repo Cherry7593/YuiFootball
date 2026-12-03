@@ -164,6 +164,48 @@ class FootballBallContinuousInteractionTest {
     }
 
     @Test
+    fun `impact in a later substep keeps earlier segments and clips the hit segment at impact`() {
+        val start = FootballLocation("world", 2.0, 1.4, 5.0)
+        val middle = start.copy(x = 3.0)
+        val end = start.copy(x = 5.0)
+        val first = FootballMotionSegment(start, middle, 0.0, 0.5, Vector(2.0, 0.0, 0.0), Vector(1.0, 0.0, 0.0))
+        val second = FootballMotionSegment(middle, end, 0.5, 1.0, Vector(4.0, 0.0, 0.0), Vector(2.0, 0.0, 0.0))
+        val player = snapshot(uuid(1), 5.0, 5.0, 5.0, 5.0)
+
+        val result = FootballBallInteraction.resolveTrace(
+            FootballMotionState(start, Vector(2.0, 0.0, 0.0)),
+            field,
+            listOf(first, second),
+            listOf(player),
+            emptySet(),
+            settings
+        )
+
+        val impact = assertNotNull(result.impact)
+        assertEquals(0.825, impact.time, 1.0e-9)
+        assertEquals(4.0, impact.contactState.velocity.x, 1.0e-9)
+        assertEquals(0.175, result.remainingTime, 1.0e-9)
+        assertEquals(2, result.acceptedSegments.size)
+        assertEquals(first, result.acceptedSegments[0])
+        val clipped = result.acceptedSegments[1]
+        assertEquals(middle, clipped.start)
+        assertEquals(4.3, clipped.end.x, 1.0e-9)
+        assertEquals(0.825, clipped.endTime, 1.0e-9)
+        assertEquals(1.3, assertNotNull(clipped.rollingDisplacement).x, 1.0e-9)
+
+        val missed = FootballBallInteraction.resolveTrace(
+            FootballMotionState(start, Vector(2.0, 0.0, 0.0)),
+            field,
+            listOf(first, second),
+            emptyList(),
+            emptySet(),
+            settings
+        )
+        assertEquals(listOf(first, second), missed.acceptedSegments)
+        assertEquals(0.0, missed.remainingTime)
+    }
+
+    @Test
     fun `deep overlap correction is bounded and sustained speed blend preserves y`() {
         val ball = FootballLocation("world", 5.0, 1.4, 5.0)
         val overlapping = snapshot(uuid(1), 4.9, 5.0, 4.9, 5.0)
