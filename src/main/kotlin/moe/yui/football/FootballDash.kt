@@ -1,5 +1,6 @@
 package moe.yui.football
 
+import moe.yui.football.FootballNumericConfigRules.bounded
 import org.bukkit.GameMode
 import org.bukkit.NamespacedKey
 import org.bukkit.Particle
@@ -35,17 +36,14 @@ internal data class FootballDashSettings(
 )
 
 internal object FootballDashConfigRules {
-    fun finite(value: Double, default: Double, minimum: Double, maximum: Double): Double =
-        if (value.isFinite()) value.coerceIn(minimum, maximum) else default
-
     fun normalize(settings: FootballDashSettings): FootballDashSettings {
         val bounded = settings.copy(
             minimumReleaseTicks = settings.minimumReleaseTicks.coerceIn(0L, 1200L),
             fullChargeTicks = settings.fullChargeTicks.coerceIn(1L, 1200L),
-            curveExponent = finite(settings.curveExponent, 2.0, 0.1, 8.0),
-            minimumHorizontalImpulse = finite(settings.minimumHorizontalImpulse, 0.24, 0.0, 2.0),
-            maximumHorizontalImpulse = finite(settings.maximumHorizontalImpulse, 0.80, 0.0, 2.0),
-            maxHorizontalSpeed = finite(settings.maxHorizontalSpeed, 1.10, 0.1, 2.0)
+            curveExponent = bounded(settings.curveExponent, 2.0, 0.1, 8.0),
+            minimumHorizontalImpulse = bounded(settings.minimumHorizontalImpulse, 0.24, 0.0, 2.0),
+            maximumHorizontalImpulse = bounded(settings.maximumHorizontalImpulse, 0.80, 0.0, 2.0),
+            maxHorizontalSpeed = bounded(settings.maxHorizontalSpeed, 1.10, 0.1, 2.0)
         )
         val rawReleaseValid = settings.curveExponent.isFinite() && settings.curveExponent > 0.0 &&
             settings.minimumHorizontalImpulse.isFinite() && settings.maximumHorizontalImpulse.isFinite() &&

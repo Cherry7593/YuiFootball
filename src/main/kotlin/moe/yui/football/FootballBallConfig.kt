@@ -1,6 +1,7 @@
 package moe.yui.football
 
 import org.bukkit.Material
+import org.bukkit.configuration.ConfigurationSection
 import java.util.UUID
 
 internal data class FootballBallSettings(
@@ -75,10 +76,8 @@ internal object FootballNumericConfigRules {
         if (value.isFinite()) value.coerceIn(minimum, maximum) else default
 }
 
-internal object FootballStoppingConfigRules {
-    fun nonNegativeFinite(value: Double, default: Double, maximum: Double): Double =
-        if (value.isFinite()) value.coerceIn(0.0, maximum) else default
-}
+internal fun ConfigurationSection.finiteConfigDouble(path: String, default: Double, minimum: Double, maximum: Double): Double =
+    FootballNumericConfigRules.bounded(getDouble(path, default), default, minimum, maximum)
 
 internal data class FootballShootSettings(
     val splitControlsEnabled: Boolean = true,
@@ -102,11 +101,6 @@ internal data class FootballShootSettings(
     val hitboxWidth: Float = 1.10f,
     val hitboxHeight: Float = 1.10f
 )
-
-internal object FootballShootConfigRules {
-    fun unitMultiplier(value: Double, default: Double): Double =
-        if (value.isFinite()) value.coerceIn(0.0, 1.0) else default
-}
 
 internal data class FootballHoldingSettings(
     val enabled: Boolean = true,

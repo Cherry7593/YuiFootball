@@ -101,6 +101,7 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
                 )
             )
         )
+        val shootDefaults = FootballShootSettings()
         ballSettings = FootballBallSettings(
             material = getConfigString("ball.render.material", "PLAYER_HEAD"),
             skinBase64 = getConfigString("ball.render.skin-base64", FootballBallSettings.DEFAULT_SKIN_BASE64),
@@ -131,29 +132,17 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
             ),
             stopping = FootballStoppingSettings(
                 enabled = getConfigBoolean("stopping.enabled", true),
-                maxBallCenterHeight = FootballStoppingConfigRules.nonNegativeFinite(
-                    getConfigDouble("stopping.max-ball-center-height", 0.9), 0.9, 3.0
-                ),
-                maxGroundDrop = FootballStoppingConfigRules.nonNegativeFinite(
-                    getConfigDouble("stopping.max-ground-drop", 1.0), 1.0, 8.0
-                )
+                maxBallCenterHeight = finiteConfigDouble("stopping.max-ball-center-height", 0.9, 0.0, 3.0),
+                maxGroundDrop = finiteConfigDouble("stopping.max-ground-drop", 1.0, 0.0, 8.0)
             ),
             shoot = FootballShootSettings(
                 splitControlsEnabled = getConfigBoolean("shoot.split-controls-enabled", true),
-                horizontalImpulse = FootballKickConfigRules.impulse(
-                    getConfigDouble("shoot.horizontal-impulse", 0.90), 0.90, 5.0
-                ),
-                verticalImpulse = FootballKickConfigRules.impulse(
-                    getConfigDouble("shoot.vertical-impulse", 0.42), 0.42, 3.0
-                ),
-                passHorizontalMultiplier = FootballShootConfigRules.unitMultiplier(
-                    getConfigDouble("shoot.pass-horizontal-multiplier", 0.60), 0.60
-                ),
-                passVerticalMultiplier = FootballShootConfigRules.unitMultiplier(
-                    getConfigDouble("shoot.pass-vertical-multiplier", 0.45), 0.45
-                ),
-                pass = loadKickProfile("shoot.pass", 0.54, 0.03, 0.72, 0.05),
-                powerShot = loadKickProfile("shoot.power-shot", 0.98, 0.55, 1.10, 0.68),
+                horizontalImpulse = finiteConfigDouble("shoot.horizontal-impulse", shootDefaults.horizontalImpulse, 0.0, 5.0),
+                verticalImpulse = finiteConfigDouble("shoot.vertical-impulse", shootDefaults.verticalImpulse, 0.0, 3.0),
+                passHorizontalMultiplier = finiteConfigDouble("shoot.pass-horizontal-multiplier", shootDefaults.passHorizontalMultiplier, 0.0, 1.0),
+                passVerticalMultiplier = finiteConfigDouble("shoot.pass-vertical-multiplier", shootDefaults.passVerticalMultiplier, 0.0, 1.0),
+                pass = plugin.config.loadKickProfile("shoot.pass", shootDefaults.pass),
+                powerShot = plugin.config.loadKickProfile("shoot.power-shot", shootDefaults.powerShot),
                 directionDispersion = FootballShotDirectionDispersionConfigRules.resolve(
                     enabled = getConfigBoolean("shoot.direction-dispersion.enabled", true),
                     startHorizontalSpeed = getConfigDouble(
@@ -249,12 +238,8 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
             requireGround = getConfigBoolean("player-abilities.dash.require-ground", false),
             allowWhileHolding = getConfigBoolean("player-abilities.dash.allow-while-holding", false),
             sound = getConfigString("player-abilities.dash.sound", "ENTITY_PLAYER_ATTACK_SWEEP"),
-            soundVolume = FootballDashConfigRules.finite(
-                getConfigDouble("player-abilities.dash.sound-volume", 0.7), 0.7, 0.0, 4.0
-            ).toFloat(),
-            soundPitch = FootballDashConfigRules.finite(
-                getConfigDouble("player-abilities.dash.sound-pitch", 1.3), 1.3, 0.5, 2.0
-            ).toFloat(),
+            soundVolume = finiteConfigDouble("player-abilities.dash.sound-volume", 0.7, 0.0, 4.0).toFloat(),
+            soundPitch = finiteConfigDouble("player-abilities.dash.sound-pitch", 1.3, 0.5, 2.0).toFloat(),
             particleCount = getConfigInt("player-abilities.dash.particle-count", 6).coerceIn(0, 100)
         ))
         val matchColors = getConfigStringList("match.colors").mapNotNull(FootballMatchColor::parse).distinct()
@@ -1119,45 +1104,7 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
         default: Double,
         minimum: Double,
         maximum: Double
-    ): Double = FootballNumericConfigRules.bounded(
-        getConfigDouble(path, default),
-        default,
-        minimum,
-        maximum
-    )
-
-    private fun loadKickProfile(
-        path: String,
-        levelOneHorizontal: Double,
-        levelOneVertical: Double,
-        levelTwoHorizontal: Double,
-        levelTwoVertical: Double
-    ): FootballKickProfile = FootballKickProfile(
-        FootballShotImpulse(
-            FootballKickConfigRules.impulse(
-                getConfigDouble("$path.level-1.horizontal-impulse", levelOneHorizontal),
-                levelOneHorizontal,
-                5.0
-            ),
-            FootballKickConfigRules.impulse(
-                getConfigDouble("$path.level-1.vertical-impulse", levelOneVertical),
-                levelOneVertical,
-                3.0
-            )
-        ),
-        FootballShotImpulse(
-            FootballKickConfigRules.impulse(
-                getConfigDouble("$path.level-2.horizontal-impulse", levelTwoHorizontal),
-                levelTwoHorizontal,
-                5.0
-            ),
-            FootballKickConfigRules.impulse(
-                getConfigDouble("$path.level-2.vertical-impulse", levelTwoVertical),
-                levelTwoVertical,
-                3.0
-            )
-        )
-    )
+    ): Double = plugin.config.finiteConfigDouble(path, default, minimum, maximum)
 
     fun describeFailure(raw: String?): String {
         if (raw.isNullOrBlank()) return getMessage("error_unknown")

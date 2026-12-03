@@ -28,11 +28,11 @@ class FootballBallStoppingTest {
         assertTrue(settings.stopping.enabled)
         assertEquals(0.9, settings.stopping.maxBallCenterHeight)
         assertEquals(1.0, settings.stopping.maxGroundDrop)
-        assertEquals(0.9, FootballStoppingConfigRules.nonNegativeFinite(Double.NaN, 0.9, 3.0))
-        assertEquals(0.9, FootballStoppingConfigRules.nonNegativeFinite(Double.POSITIVE_INFINITY, 0.9, 3.0))
-        assertEquals(0.9, FootballStoppingConfigRules.nonNegativeFinite(Double.NEGATIVE_INFINITY, 0.9, 3.0))
-        assertEquals(0.0, FootballStoppingConfigRules.nonNegativeFinite(-1.0, 0.9, 3.0))
-        assertEquals(3.0, FootballStoppingConfigRules.nonNegativeFinite(10.0, 0.9, 3.0))
+        assertEquals(0.9, FootballNumericConfigRules.bounded(Double.NaN, 0.9, 0.0, 3.0))
+        assertEquals(0.9, FootballNumericConfigRules.bounded(Double.POSITIVE_INFINITY, 0.9, 0.0, 3.0))
+        assertEquals(0.9, FootballNumericConfigRules.bounded(Double.NEGATIVE_INFINITY, 0.9, 0.0, 3.0))
+        assertEquals(0.0, FootballNumericConfigRules.bounded(-1.0, 0.9, 0.0, 3.0))
+        assertEquals(3.0, FootballNumericConfigRules.bounded(10.0, 0.9, 0.0, 3.0))
     }
 
     @Test

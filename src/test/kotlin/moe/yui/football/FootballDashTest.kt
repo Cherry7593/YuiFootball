@@ -223,13 +223,13 @@ class FootballDashTest {
         assertEquals(FootballDashVelocityResult.NO_CHANGE, unchanged.result)
         assertEquals(Vector(0.1, 0.2, 0.1), unchanged.velocity)
 
-        assertEquals(0.80, FootballDashConfigRules.finite(Double.NaN, defaults.maximumHorizontalImpulse, 0.0, 2.0))
-        assertEquals(0.80, FootballDashConfigRules.finite(Double.POSITIVE_INFINITY, defaults.maximumHorizontalImpulse, 0.0, 2.0))
-        assertEquals(1.10, FootballDashConfigRules.finite(Double.NaN, defaults.maxHorizontalSpeed, 0.1, 2.0))
-        assertEquals(1.10, FootballDashConfigRules.finite(Double.NEGATIVE_INFINITY, defaults.maxHorizontalSpeed, 0.1, 2.0))
-        assertEquals(0.0, FootballDashConfigRules.finite(-1.0, defaults.maximumHorizontalImpulse, 0.0, 2.0))
-        assertEquals(2.0, FootballDashConfigRules.finite(3.0, defaults.maximumHorizontalImpulse, 0.0, 2.0))
-        assertEquals(0.1, FootballDashConfigRules.finite(0.0, defaults.maxHorizontalSpeed, 0.1, 2.0))
+        assertEquals(0.80, FootballNumericConfigRules.bounded(Double.NaN, defaults.maximumHorizontalImpulse, 0.0, 2.0))
+        assertEquals(0.80, FootballNumericConfigRules.bounded(Double.POSITIVE_INFINITY, defaults.maximumHorizontalImpulse, 0.0, 2.0))
+        assertEquals(1.10, FootballNumericConfigRules.bounded(Double.NaN, defaults.maxHorizontalSpeed, 0.1, 2.0))
+        assertEquals(1.10, FootballNumericConfigRules.bounded(Double.NEGATIVE_INFINITY, defaults.maxHorizontalSpeed, 0.1, 2.0))
+        assertEquals(0.0, FootballNumericConfigRules.bounded(-1.0, defaults.maximumHorizontalImpulse, 0.0, 2.0))
+        assertEquals(2.0, FootballNumericConfigRules.bounded(3.0, defaults.maximumHorizontalImpulse, 0.0, 2.0))
+        assertEquals(0.1, FootballNumericConfigRules.bounded(0.0, defaults.maxHorizontalSpeed, 0.1, 2.0))
         assertEquals(
             FootballDashVelocityResult.NO_CHANGE,
             FootballDashPolicy.velocity(

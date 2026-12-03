@@ -1,6 +1,7 @@
 package moe.yui.football
 
 import org.bukkit.Material
+import org.bukkit.configuration.ConfigurationSection
 import org.bukkit.util.Vector
 import java.util.ArrayDeque
 import java.util.Locale
@@ -63,10 +64,15 @@ internal object FootballKickImpulseRules {
                 abs(after.z - before.z) > 1.0e-9)
 }
 
-internal object FootballKickConfigRules {
-    fun impulse(value: Double, default: Double, maximum: Double): Double =
-        if (value.isFinite()) value.coerceIn(0.0, maximum) else default
+internal fun ConfigurationSection.loadKickProfile(path: String, defaults: FootballKickProfile): FootballKickProfile {
+    fun level(key: String, fallback: FootballShotImpulse) = FootballShotImpulse(
+        finiteConfigDouble("$path.$key.horizontal-impulse", fallback.horizontal, 0.0, 5.0),
+        finiteConfigDouble("$path.$key.vertical-impulse", fallback.vertical, 0.0, 3.0)
+    )
+    return FootballKickProfile(level("level-1", defaults.levelOne), level("level-2", defaults.levelTwo))
+}
 
+internal object FootballKickConfigRules {
     fun requiredItem(raw: String?, usableItem: (Material) -> Boolean): Material {
         val material = raw?.trim()?.takeIf(String::isNotEmpty)?.let(Material::matchMaterial)
         return material?.takeIf(usableItem) ?: Material.BRUSH

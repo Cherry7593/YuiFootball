@@ -2,6 +2,7 @@ package moe.yui.football
 
 import org.bukkit.GameMode
 import org.bukkit.Material
+import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.util.Vector
 import java.util.UUID
 import kotlin.test.Test
@@ -144,13 +145,44 @@ class FootballShotPowerTest {
     }
 
     @Test
+    fun `missing kick profiles keep each action and level default`() {
+        val config = YamlConfiguration()
+        assertEquals(settings.shoot.pass, config.loadKickProfile("shoot.pass", settings.shoot.pass))
+        assertEquals(settings.shoot.powerShot, config.loadKickProfile("shoot.power-shot", settings.shoot.powerShot))
+    }
+
+    @Test
+    fun `partial kick profiles default each component and clamp the applied shot`() {
+        val config = YamlConfiguration().apply { loadFromString("""
+            shoot:
+              pass:
+                level-1: {horizontal-impulse: .NaN}
+                level-2: {vertical-impulse: -1}
+              power-shot:
+                level-1: {vertical-impulse: 4}
+                level-2: {horizontal-impulse: 6, vertical-impulse: .inf}
+        """.trimIndent()) }
+        val shoot = settings.shoot.copy(
+            pass = config.loadKickProfile("shoot.pass", settings.shoot.pass),
+            powerShot = config.loadKickProfile("shoot.power-shot", settings.shoot.powerShot)
+        )
+        assertEquals(FootballShotImpulse(0.54, 0.03), shoot.pass.levelOne)
+        assertEquals(FootballShotImpulse(0.72, 0.0), shoot.pass.levelTwo)
+        assertEquals(FootballShotImpulse(0.98, 3.0), shoot.powerShot.levelOne)
+        val impulse = FootballBallPhysics.shotImpulse(-135f, shoot, FootballKickAction.POWER_SHOT, 1)
+        assertEquals(5.0 / kotlin.math.sqrt(2.0), impulse.x, 1.0e-9)
+        assertEquals(0.68, impulse.y, 1.0e-9)
+        assertEquals(-5.0 / kotlin.math.sqrt(2.0), impulse.z, 1.0e-9)
+    }
+
+    @Test
     fun `kick configuration clamps finite values and safely parses required material`() {
-        assertEquals(0.54, FootballKickConfigRules.impulse(Double.NaN, 0.54, 5.0))
-        assertEquals(0.54, FootballKickConfigRules.impulse(Double.POSITIVE_INFINITY, 0.54, 5.0))
-        assertEquals(0.0, FootballKickConfigRules.impulse(-1.0, 0.54, 5.0))
-        assertEquals(5.0, FootballKickConfigRules.impulse(6.0, 0.54, 5.0))
-        assertEquals(3.0, FootballKickConfigRules.impulse(3.0, 0.55, 3.0))
-        assertEquals(2.25, FootballKickConfigRules.impulse(2.25, 0.55, 3.0))
+        assertEquals(0.54, FootballNumericConfigRules.bounded(Double.NaN, 0.54, 0.0, 5.0))
+        assertEquals(0.54, FootballNumericConfigRules.bounded(Double.POSITIVE_INFINITY, 0.54, 0.0, 5.0))
+        assertEquals(0.0, FootballNumericConfigRules.bounded(-1.0, 0.54, 0.0, 5.0))
+        assertEquals(5.0, FootballNumericConfigRules.bounded(6.0, 0.54, 0.0, 5.0))
+        assertEquals(3.0, FootballNumericConfigRules.bounded(3.0, 0.55, 0.0, 3.0))
+        assertEquals(2.25, FootballNumericConfigRules.bounded(2.25, 0.55, 0.0, 3.0))
 
         val usableItem: (Material) -> Boolean = { material -> material != Material.AIR && material != Material.WATER }
         listOf(null, "", "   ", "NOT_A_MATERIAL", "AIR", "WATER").forEach { raw ->
