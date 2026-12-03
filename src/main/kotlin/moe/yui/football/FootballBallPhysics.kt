@@ -66,12 +66,6 @@ internal object FootballBallPhysics {
         settings: FootballPhysicsSettings
     ): Vector = clamp(velocity.clone().add(impulse), settings)
 
-    fun addHorizontalImpulse(velocity: Vector, direction: Vector, amount: Double, settings: FootballPhysicsSettings): Vector {
-        val horizontal = Vector(direction.x, 0.0, direction.z)
-        if (horizontal.lengthSquared() <= EPSILON || amount <= 0.0) return velocity.clone()
-        return clamp(velocity.clone().add(horizontal.normalize().multiply(amount)), settings)
-    }
-
     fun clamp(velocity: Vector, settings: FootballPhysicsSettings): Vector {
         val next = velocity.clone()
         if (next.y > settings.maxUpwardSpeed) next.y = settings.maxUpwardSpeed

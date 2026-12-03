@@ -3,7 +3,6 @@ package moe.yui.football
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import org.bukkit.Bukkit
 import org.bukkit.Location
-import org.bukkit.GameMode
 import org.bukkit.Material
 import org.bukkit.SoundCategory
 import org.bukkit.World
@@ -384,8 +383,6 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
     fun createField(field: FootballField) = fieldMutations.create(field)
     fun updateField(id: FootballFieldId, transform: (FootballField) -> FootballField) =
         fieldMutations.update(id, transform)
-    fun archiveField(id: FootballFieldId) =
-        fieldSkinRequests.invalidate(id).let { fieldMutations.archive(id) }
     fun disableAndArchiveField(id: FootballFieldId): Result<java.io.File> = runCatching {
         fieldSkinRequests.invalidate(id)
         fieldMutations.disableAndArchive(id).getOrThrow()
@@ -472,10 +469,6 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
         }
     }
     fun matchGeneration(id: FootballFieldId): Long? = if (::matchService.isInitialized) matchService.generation(id) else null
-    fun preparingAt(location: FootballLocation): Boolean = if (!::matchService.isInitialized) false else
-        matchService.snapshots().asSequence().filter { it.phase == FootballMatchPhase.PREPARING }
-            .mapNotNull { snapshot -> field(snapshot.fieldId) }
-            .any { FootballMatchAudiencePolicy.contains(it, location) }
     fun dashParticleColor(playerId: UUID, location: FootballLocation): org.bukkit.Color {
         if (!::matchService.isInitialized) return org.bukkit.Color.WHITE
         val fieldId = FootballFieldLocator.locate(fields().values, location)?.id
@@ -483,7 +476,6 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
     }
     fun matchSettings() = matchSettings
     fun giveRefereeTool(player: Player) = matchGui.giveTool(player)
-    fun openMatchGui(player: Player) = matchGui.openCurrent(player)
     fun isRefereeTool(item: org.bukkit.inventory.ItemStack?) = ::matchGui.isInitialized && matchGui.isTool(item)
     fun showMatchReport(player: Player, result: FootballMatchResult) = matchPresentation.showReport(player, result)
     fun announceMatchAction(
@@ -511,29 +503,6 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
     fun runBallEntity(entity: Entity, guard: () -> Boolean = { true }, action: (Entity) -> Unit) =
         plugin.scheduler.runEntity(entity) { current -> if (guard()) action(current) }
     fun removeBallEntity(entity: Entity) { plugin.scheduler.runEntity(entity) { it.remove() } }
-    fun moveBallEntity(
-        entity: Entity,
-        location: Location,
-        guard: () -> Boolean = { true },
-        onFailure: () -> Unit = {},
-        beforeMove: (Entity) -> Unit = {}
-    ) {
-        val task = plugin.scheduler.runEntity(entity) { current ->
-            if (!guard()) return@runEntity
-            if (runCatching { beforeMove(current) }.isFailure) {
-                reportBallEntityFailure(onFailure)
-                return@runEntity
-            }
-            val future = runCatching { current.teleportAsync(location) }.getOrElse {
-                reportBallEntityFailure(onFailure)
-                return@runEntity
-            }
-            future.whenComplete { moved, error ->
-                if (error != null || moved != true) reportBallEntityFailure(onFailure)
-            }
-        }
-        if (task == null) reportBallEntityFailure(onFailure)
-    }
     fun reportBallEntityFailure(action: () -> Unit) {
         runCatching { plugin.scheduler.runGlobal(action) }
     }
@@ -872,7 +841,7 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
         val timeoutSeconds = temporaryBallSeconds(claim.idleTimeoutTicks)
         val playerLocation = player.location
         val center = runCatching {
-            FootballTemporaryBallPlacement.center(
+            FootballTemporaryBallRules.placementCenter(
                 FootballLocation.from(playerLocation),
                 playerLocation.yaw,
                 claim.ballRadius

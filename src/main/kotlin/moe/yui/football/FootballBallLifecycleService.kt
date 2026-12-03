@@ -1118,8 +1118,6 @@ internal class FootballBallLifecycleService(
         return true
     }
 
-    fun isMatchLocked(id: FootballFieldId): Boolean = synchronized(this) { entries[id]?.matchLockGeneration != null }
-
     private fun reset(id: FootballFieldId, expectation: FootballBallResetExpectation?): Result<Unit> =
         resetInternal(id, expectation).map { }
 

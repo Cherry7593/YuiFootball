@@ -180,16 +180,6 @@ internal data class FootballTemporaryBallExpiryGuard(
     val deadlineMillis: Long
 )
 
-internal object FootballTemporaryBallPlacement {
-    fun center(
-        feet: FootballLocation,
-        yaw: Float,
-        ballRadius: Double,
-        distance: Double = FootballTemporaryBallRules.SPAWN_DISTANCE,
-        epsilon: Double = FootballTemporaryBallRules.PLACEMENT_EPSILON
-    ): FootballLocation = FootballTemporaryBallRules.placementCenter(feet, yaw, ballRadius, distance, epsilon)
-}
-
 internal object FootballTemporaryBallRules {
     const val SPAWN_DISTANCE = 2.0
     const val PLACEMENT_EPSILON = 0.01

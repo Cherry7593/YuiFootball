@@ -314,7 +314,6 @@ internal class FootballMatchService(
     @Synchronized fun lastResult(fieldId: FootballFieldId): FootballMatchResult? = results[fieldId]
     @Synchronized fun generation(fieldId: FootballFieldId): Long? = sessions[fieldId]?.generation
     @Synchronized fun accepts(fieldId: FootballFieldId, generation: Long): Boolean = sessions[fieldId]?.generation == generation
-    @Synchronized fun isLocked(fieldId: FootballFieldId): Boolean = sessions[fieldId]?.phase != null && sessions[fieldId]?.phase != FootballMatchPhase.RUNNING
     @Synchronized fun isOwnGoal(fieldId: FootballFieldId, generation: Long, scoringSide: FootballScoringSide, scorer: FootballController?): Boolean {
         val session = sessions[fieldId]?.takeIf { it.generation == generation } ?: return false
         val playerId = scorer?.playerId ?: return false

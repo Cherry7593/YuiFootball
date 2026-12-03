@@ -91,9 +91,6 @@ internal object FootballGoalDetector {
         entry: FootballGoalEntry
     ): List<FootballMotionSegment> = segments.acceptedThrough(entry.segmentIndex, entry.time)
 
-    fun intersects(cuboid: FootballCuboid, start: FootballLocation, end: FootballLocation): Boolean =
-        intersectionTime(cuboid, start, end) != null
-
     private fun intersectionTime(
         cuboid: FootballCuboid,
         start: FootballLocation,

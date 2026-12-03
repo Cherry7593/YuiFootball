@@ -9,10 +9,6 @@ import kotlin.math.floor
 internal object FootballBallWorldPhysics {
     private const val GROUND_PROBE = FootballGroundContactRules.PROBE
 
-    fun step(world: World, state: FootballMotionState, settings: FootballBallSettings): FootballMotionState? {
-        return trace(world, state, settings)?.state
-    }
-
     fun trace(world: World, state: FootballMotionState, settings: FootballBallSettings): FootballWorldStep? =
         trace(world, state, settings, timeScale = 1.0, applyForces = true)
 
