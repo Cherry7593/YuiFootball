@@ -83,10 +83,7 @@ internal class FootballBallListener(private val module: FootballModule) : Listen
             module.removeBallPlayer(event.player.uniqueId)
         }
         val current = FootballLocation.from(event.player.location)
-        module.updateBallPlayer(FootballPlayerSnapshot(
-            event.player.uniqueId, event.player.name, event.player.world.name, current, current,
-            event.player.isSprinting, event.player.isSneaking, event.newGameMode, System.currentTimeMillis()
-        ))
+        module.updateBallPlayer(snapshot(event.player, current, current, gameMode = event.newGameMode))
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -177,7 +174,7 @@ internal class FootballBallListener(private val module: FootballModule) : Listen
 
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onAttack(event: EntityDamageByEntityEvent) {
-        val player = event.damager as? org.bukkit.entity.Player ?: return
+        val player = event.damager as? Player ?: return
         if (module.releaseHeldBall(player, FootballReleaseAction.THROW)) {
             event.isCancelled = true
             return
@@ -311,10 +308,11 @@ internal class FootballBallListener(private val module: FootballModule) : Listen
     }
 
     private fun snapshot(
-        player: org.bukkit.entity.Player,
+        player: Player,
         previous: FootballLocation,
         current: FootballLocation,
-        sneaking: Boolean = player.isSneaking
+        sneaking: Boolean = player.isSneaking,
+        gameMode: GameMode = player.gameMode
     ) = FootballPlayerSnapshot(
         playerId = player.uniqueId,
         playerName = player.name,
@@ -323,7 +321,7 @@ internal class FootballBallListener(private val module: FootballModule) : Listen
         current = current,
         sprinting = player.isSprinting,
         sneaking = sneaking,
-        gameMode = player.gameMode,
+        gameMode = gameMode,
         updatedAtMillis = System.currentTimeMillis()
     )
 }
