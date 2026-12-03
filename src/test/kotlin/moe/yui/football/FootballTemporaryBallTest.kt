@@ -67,8 +67,8 @@ class FootballTemporaryBallTest {
     }
 
     @Test
-    fun `internal runtime field stays compact and validator compatible`() {
-        val spawn = FootballLocation("test_world", 10.25, 64.41, -4.75)
+    fun `runtime field is anchored to the containing block on every negative fractional axis`() {
+        val spawn = FootballLocation("test_world", -0.01, -3.75, -10.999)
         val field = FootballTemporaryBallRules.runtimeField(
             FootballTemporaryBallRules.runtimeId(UUID.randomUUID()),
             spawn
@@ -76,9 +76,10 @@ class FootballTemporaryBallTest {
 
         assertTrue(field.enabled)
         assertEquals(spawn, field.ballSpawn)
-        assertEquals("test_world", field.totalArea.world)
-        assertEquals(5, field.totalArea.maxX - field.totalArea.minX + 1)
-        assertEquals(5, field.totalArea.maxZ - field.totalArea.minZ + 1)
+        assertEquals(FootballCuboid("test_world", -3, -5, -13, 1, -1, -9), field.totalArea)
+        assertEquals(FootballCuboid("test_world", -2, -5, -12, 0, -2, -10), field.playArea)
+        assertEquals(FootballCuboid("test_world", -3, -5, -11, -3, -4, -11), field.redGoal)
+        assertEquals(FootballCuboid("test_world", 1, -5, -11, 1, -4, -11), field.blueGoal)
         assertTrue(FootballFieldValidator.validate(field).valid)
     }
 

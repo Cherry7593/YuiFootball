@@ -183,11 +183,7 @@ internal data class FootballField(
     })
 }
 
-internal data class FootballValidation(val valid: Boolean, val errors: List<String>) {
-    companion object {
-        fun ok() = FootballValidation(true, emptyList())
-    }
-}
+internal data class FootballValidation(val valid: Boolean, val errors: List<String>)
 
 internal object FootballFieldValidator {
     fun validate(field: FootballField, others: Collection<FootballField> = emptyList()): FootballValidation {
@@ -211,12 +207,11 @@ internal object FootballFieldValidator {
         if (conflict != null) errors += "total-overlap:${conflict.id.value}"
         return FootballValidation(errors.isEmpty(), errors)
     }
-
 }
 
 internal object FootballFieldLocator {
     fun locate(fields: Collection<FootballField>, location: FootballLocation): FootballField? =
-        fields.asSequence().filter { it.totalArea.contains(location) }.sortedBy { it.id.value }.firstOrNull()
+        fields.asSequence().filter { it.totalArea.contains(location) }.minByOrNull { it.id.value }
 }
 
 internal object FootballMatchAudiencePolicy {
@@ -227,19 +222,7 @@ internal object FootballMatchAudiencePolicy {
 
     fun locate(fields: Collection<FootballField>, location: FootballLocation): FootballField? = fields.asSequence()
         .filter { contains(it, location) }
-        .sortedWith(compareBy<FootballField> { verticalDistance(it.totalArea, location.y) }.thenBy { it.id.value })
-        .firstOrNull()
-
-    fun locateUnique(fields: Collection<FootballField>, location: FootballLocation): FootballField? {
-        val ranked = fields.asSequence()
-            .filter { contains(it, location) }
-            .map { it to verticalDistance(it.totalArea, location.y) }
-            .sortedWith(compareBy<Pair<FootballField, Double>> { it.second }.thenBy { it.first.id.value })
-            .toList()
-        val first = ranked.firstOrNull() ?: return null
-        if (ranked.getOrNull(1)?.second == first.second) return null
-        return first.first
-    }
+        .minWithOrNull(compareBy<FootballField> { verticalDistance(it.totalArea, location.y) }.thenBy { it.id.value })
 
     private fun verticalDistance(area: FootballCuboid, y: Double): Double = when {
         y < area.minY -> area.minY - y

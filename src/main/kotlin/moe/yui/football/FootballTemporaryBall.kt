@@ -230,46 +230,19 @@ internal object FootballTemporaryBallRules {
         val blockX = floor(spawn.x).toInt()
         val blockY = floor(spawn.y).toInt()
         val blockZ = floor(spawn.z).toInt()
-        val total = FootballCuboid(
-            spawn.world,
-            blockX - 2,
-            blockY - 1,
-            blockZ - 2,
-            blockX + 2,
-            blockY + 3,
-            blockZ + 2
-        )
+        fun goalAt(x: Int) = FootballCuboid(spawn.world, x, blockY - 1, blockZ, x, blockY, blockZ)
+
         return FootballField(
             id = runtimeId,
             enabled = true,
-            totalArea = total,
+            totalArea = FootballCuboid(
+                spawn.world, blockX - 2, blockY - 1, blockZ - 2, blockX + 2, blockY + 3, blockZ + 2
+            ),
             playArea = FootballCuboid(
-                spawn.world,
-                blockX - 1,
-                blockY - 1,
-                blockZ - 1,
-                blockX + 1,
-                blockY + 2,
-                blockZ + 1
+                spawn.world, blockX - 1, blockY - 1, blockZ - 1, blockX + 1, blockY + 2, blockZ + 1
             ),
-            redGoal = FootballCuboid(
-                spawn.world,
-                blockX - 2,
-                blockY - 1,
-                blockZ,
-                blockX - 2,
-                blockY,
-                blockZ
-            ),
-            blueGoal = FootballCuboid(
-                spawn.world,
-                blockX + 2,
-                blockY - 1,
-                blockZ,
-                blockX + 2,
-                blockY,
-                blockZ
-            ),
+            redGoal = goalAt(blockX - 2),
+            blueGoal = goalAt(blockX + 2),
             ballSpawn = spawn
         )
     }

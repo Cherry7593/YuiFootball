@@ -109,6 +109,16 @@ class FootballModelsTest {
         assertFalse(FootballMatchAudiencePolicy.contains(field, FootballLocation("other", 5.0, 1.0, 5.0)))
     }
 
+    @Test fun `locators break matching field ties by id regardless of input order`() {
+        val first = field("a")
+        val second = field("z")
+        val fields = listOf(second, first)
+        assertEquals(first, FootballFieldLocator.locate(fields, first.ballSpawn))
+        val above = first.ballSpawn.copy(y = 100.0)
+        assertNull(FootballFieldLocator.locate(fields, above))
+        assertEquals(first, FootballMatchAudiencePolicy.locate(fields, above))
+    }
+
     @Test fun `match audience selects the vertically nearest stacked field`() {
         val lower = field("lower").copy(enabled = true)
         val upper = field("upper").copy(

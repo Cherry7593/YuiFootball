@@ -54,6 +54,21 @@ class FootballInteractionScopeTest {
     }
 
     @Test
+    fun `field interaction clips at play and total upper faces but a temporary ball does not`() {
+        fun eligible(x: Double, kind: FootballBallRuntimeKind, allowTotal: Boolean) = FootballBallInteraction.eligible(
+            field, FootballLocation("world", x, 1.0, 2.0), GameMode.SURVIVAL, allowTotal,
+            FootballBallRuntimePolicy.interactionScope(kind)
+        )
+
+        assertTrue(eligible(Math.nextDown(10.0), FootballBallRuntimeKind.FIELD, false))
+        assertFalse(eligible(10.0, FootballBallRuntimeKind.FIELD, false))
+        assertTrue(eligible(10.0, FootballBallRuntimeKind.FIELD, true))
+        assertFalse(eligible(11.0, FootballBallRuntimeKind.FIELD, true))
+        assertTrue(eligible(11.0, FootballBallRuntimeKind.TEMPORARY, false))
+        assertTrue(eligible(11.0, FootballBallRuntimeKind.TEMPORARY, true))
+    }
+
+    @Test
     fun `open world scope enables body sweep shot hold and stopping outside field`() {
         val playerId = UUID.randomUUID()
         val snapshot = FootballPlayerSnapshot(
