@@ -27,14 +27,14 @@ internal object FootballTickContinuationPolicy {
 }
 
 internal class FootballBallLifecycleService(
-    private val module: FootballModule,
-    private val renderer: FootballBallRenderer
+    internal val module: FootballModule,
+    internal val renderer: FootballBallRenderer
 ) {
     internal data class CompensatedHoldTarget(
         val entity: Entity,
         val center: FootballLocation
     )
-    private data class Entry(
+    internal data class Entry(
         var field: FootballField,
         var generation: Long,
         var status: FootballBallStatus,
@@ -72,14 +72,14 @@ internal class FootballBallLifecycleService(
         val renderCenters: ArrayDeque<FootballLocation> = ArrayDeque()
     )
 
-    private data class TemporaryEntryRuntime(
+    internal data class TemporaryEntryRuntime(
         var runtime: FootballTemporaryBallRuntime,
         val runtimeGeneration: Long,
         var expiryTask: ScheduledTask? = null,
         var committed: Boolean = true
     )
 
-    private data class TickInput(
+    internal data class TickInput(
         val field: FootballField,
         val generation: Long,
         val state: FootballMotionState,
@@ -99,7 +99,7 @@ internal class FootballBallLifecycleService(
         val playerMovementCursors: Map<UUID, FootballPlayerMovementCursor>
     )
 
-    private data class FootballKickCooldownFeedback(
+    internal data class FootballKickCooldownFeedback(
         val playerId: UUID,
         val deadlineMillis: Long,
         val lifecycle: FootballShotLifecycleStamp,
@@ -113,7 +113,7 @@ internal class FootballBallLifecycleService(
         val kind: FootballBallRuntimeKind
     )
 
-    private data class HoldFollowUpdate(
+    internal data class HoldFollowUpdate(
         val field: FootballField,
         val entities: FootballBallEntities,
         val center: FootballLocation,
@@ -124,13 +124,13 @@ internal class FootballBallLifecycleService(
         val recoverOut: Boolean
     )
 
-    private data class ReleaseAttempt(
+    internal data class ReleaseAttempt(
         val lease: FootballHoldLease,
         val position: FootballLocation,
         val settings: FootballBallSettings
     )
 
-    private data class RenderUpdate(
+    internal data class RenderUpdate(
         val fieldId: FootballFieldId,
         val generation: Long,
         val entities: FootballBallEntities?,
@@ -138,7 +138,7 @@ internal class FootballBallLifecycleService(
         val pose: FootballBallPose? = null
     )
 
-    private data class RenderLease(
+    internal data class RenderLease(
         val fieldId: FootballFieldId,
         val generation: Long,
         val visualId: UUID,
@@ -147,21 +147,21 @@ internal class FootballBallLifecycleService(
         val holdLease: FootballHoldLease? = null
     )
 
-    private data class RenderCallbacks(
+    internal data class RenderCallbacks(
         val frame: FootballRenderFrame,
         val guard: () -> Boolean,
         val published: () -> Boolean,
         val failed: () -> Unit
     )
 
-    private data class QueuedClickShot(
+    internal data class QueuedClickShot(
         val runtimeId: FootballFieldId,
         val submission: FootballShotSubmission.Accepted,
         val lifecycle: FootballShotLifecycleStamp,
         val claim: FootballClickClaim
     )
 
-    private data class RecoveryFeedbackLease(
+    internal data class RecoveryFeedbackLease(
         val fieldId: FootballFieldId,
         val serviceGeneration: Long,
         val ballGeneration: Long
@@ -172,23 +172,23 @@ internal class FootballBallLifecycleService(
         val feedbackLease: RecoveryFeedbackLease
     )
 
-    private data class RenderFailureRecovery(
+    internal data class RenderFailureRecovery(
         val removedEntities: FootballBallEntities?,
         val temporary: Boolean,
         val recoveryDelay: Long = 0L
     )
 
-    private val entries = linkedMapOf<FootballFieldId, Entry>()
-    private val owners = hashMapOf<UUID, FootballFieldId>()
-    private val temporaryByCreator = FootballTemporaryBallCreatorIndex()
-    private val temporaryCreateClaims = FootballTemporaryBallCreateClaims()
-    private val clickClaims = FootballClickClaimState()
-    private val players = ConcurrentHashMap<UUID, FootballTrackedPlayerSnapshot>()
+    internal val entries = linkedMapOf<FootballFieldId, Entry>()
+    internal val owners = hashMapOf<UUID, FootballFieldId>()
+    internal val temporaryByCreator = FootballTemporaryBallCreatorIndex()
+    internal val temporaryCreateClaims = FootballTemporaryBallCreateClaims()
+    internal val clickClaims = FootballClickClaimState()
+    internal val players = ConcurrentHashMap<UUID, FootballTrackedPlayerSnapshot>()
     private val playerContinuities = AtomicLong()
-    private val generations = FootballGenerationSequence()
-    private var settings = FootballBallSettings()
-    private var running = false
-    private var serviceGeneration = 0L
+    internal val generations = FootballGenerationSequence()
+    internal var settings = FootballBallSettings()
+    internal var running = false
+    internal var serviceGeneration = 0L
 
     fun start(fields: Collection<FootballField>, settings: FootballBallSettings) {
         synchronized(this) {
@@ -260,137 +260,7 @@ internal class FootballBallLifecycleService(
         claim: FootballTemporaryBallCreateClaim,
         location: Location,
         skinOverride: PlayerProfile? = null
-    ): FootballTemporaryBallCreateResult {
-        val currentSettings = synchronized(this) {
-            if (!acceptsTemporaryBallCreate(claim)) return FootballTemporaryBallCreateResult.SUPERSEDED
-            settings
-        }
-        val chunkLoaded = location.world.isChunkLoaded(location.blockX shr 4, location.blockZ shr 4)
-        val clear = if (chunkLoaded) {
-            runCatching {
-                FootballBallWorldPhysics.isClear(
-                    location.world,
-                    FootballLocation.from(location),
-                    currentSettings.radius
-                )
-            }.getOrNull()
-        } else null
-        when (FootballTemporaryBallCreatePolicy.placementStatus(chunkLoaded, clear)) {
-            FootballTemporaryBallPlacementStatus.BLOCKED ->
-                return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.BLOCKED)
-            FootballTemporaryBallPlacementStatus.UNAVAILABLE ->
-                return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-            FootballTemporaryBallPlacementStatus.CLEAR -> Unit
-        }
-
-        val runtimeId = generateTemporaryRuntimeId()
-            ?: return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-        val spawn = FootballLocation.from(location)
-        val field = runCatching { FootballTemporaryBallRules.runtimeField(runtimeId, spawn) }
-            .getOrElse {
-                return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-            }
-        if (synchronized(this) { !acceptsTemporaryBallCreate(claim) }) {
-            return FootballTemporaryBallCreateResult.SUPERSEDED
-        }
-        val entities = runCatching {
-            renderer.spawn(location, runtimeId, currentSettings, profileOverride = skinOverride)
-        }
-            .getOrElse {
-                return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-            }
-        if (!renderer.isUsable(entities, location.world)) {
-            removeEntities(entities)
-            return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-        }
-        val nowMillis = System.nanoTime() / 1_000_000L
-        val generation = synchronized(this) {
-            if (!acceptsTemporaryBallCreate(claim)) null else generations.next()
-        }
-        if (generation == null) {
-            removeEntities(entities)
-            return FootballTemporaryBallCreateResult.SUPERSEDED
-        }
-        val idle = FootballTemporaryBallRules.create(nowMillis)
-        val candidate = Entry(
-            field = field,
-            generation = generation,
-            status = FootballBallStatus.SPAWNED,
-            kind = FootballBallRuntimeKind.TEMPORARY,
-            temporary = TemporaryEntryRuntime(
-                runtime = FootballTemporaryBallRuntime(claim.creatorId, idle),
-                runtimeGeneration = generation,
-                committed = false
-            ),
-            entities = entities,
-            tickScheduled = true,
-            state = FootballBallRuntimeRules.resetState(spawn),
-            pose = FootballBallRuntimeRules.resetPose(),
-            progress = FootballProgressState(spawn),
-            playerMovementCursors = currentPlayerMovementBaseline()
-        )
-        val staged = synchronized(this) {
-            if (!acceptsTemporaryBallCreate(claim) || entries.containsKey(runtimeId) || module.field(runtimeId) != null) {
-                false
-            } else {
-                entries[runtimeId] = candidate
-                true
-            }
-        }
-        if (!staged) {
-            removeEntities(entities)
-            return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-        }
-        if (!scheduleTemporaryExpiry(runtimeId)) {
-            val removedCandidate = synchronized(this) {
-                entries[runtimeId]?.takeIf { it === candidate }?.let { detachTemporaryLocked(runtimeId) }
-            }
-            removedCandidate?.let(::removeEntities)
-            return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-        }
-        // Creation already owns this location region; a one-tick delayed task cannot run
-        // until the current region callback has completed the committed-state transition.
-        val initialTickTask = runCatching {
-            module.runAtBallLocationLater(location, 1L) { tick(runtimeId, generation) }
-        }.getOrElse {
-            val removedCandidate = synchronized(this) {
-                entries[runtimeId]?.takeIf { it === candidate }?.let { detachTemporaryLocked(runtimeId) }
-            }
-            removedCandidate?.let(::removeEntities)
-            return currentTemporaryBallCreateResult(claim, FootballTemporaryBallCreateResult.UNAVAILABLE)
-        }
-        var removed: FootballBallEntities? = null
-        var rejection = FootballTemporaryBallCreateResult.UNAVAILABLE
-        val result = synchronized(this) {
-            if (!acceptsTemporaryBallCreate(claim)) {
-                rejection = FootballTemporaryBallCreateResult.SUPERSEDED
-                return@synchronized null
-            }
-            val current = entries[runtimeId]
-            if (current !== candidate || current.temporary?.expiryTask == null || module.field(runtimeId) != null) {
-                return@synchronized null
-            }
-            val previousId = temporaryByCreator.current(claim.creatorId)
-                ?.takeIf { entries[it]?.kind == FootballBallRuntimeKind.TEMPORARY }
-            val previous = previousId?.let { detachTemporaryLocked(it) }
-            removed = previous
-            current.temporary!!.committed = true
-            temporaryByCreator.put(claim.creatorId, runtimeId)
-            owners[entities.visual.uniqueId] = runtimeId
-            owners[entities.hitbox.uniqueId] = runtimeId
-            if (previousId == null) FootballTemporaryBallCreateResult.CREATED else FootballTemporaryBallCreateResult.REPLACED
-        }
-        if (result == null) {
-            initialTickTask.cancel()
-            val removedCandidate = synchronized(this) {
-                entries[runtimeId]?.takeIf { it === candidate }?.let { detachTemporaryLocked(runtimeId) }
-            }
-            removedCandidate?.let(::removeEntities)
-            return rejection
-        }
-        removed?.let(::removeEntities)
-        return result
-    }
+    ): FootballTemporaryBallCreateResult = createTemporaryBallImpl(claim, location, skinOverride)
 
     fun syncField(field: FootballField) {
         var removed: FootballBallEntities? = null
@@ -554,183 +424,18 @@ internal class FootballBallLifecycleService(
         entity: Entity,
         request: FootballShotRequest,
         playerTick: Int
-    ): FootballShotSubmission {
-        val hitboxId = entity.uniqueId
-        val accepted = synchronized(this) {
-            if (!running) {
-                return FootballShotSubmission.Rejected(FootballShotRejectReason.BALL_UNAVAILABLE)
-            }
-            val id = owners[hitboxId]
-                ?: return FootballShotSubmission.Rejected(FootballShotRejectReason.BALL_UNAVAILABLE)
-            val entry = entries[id]
-                ?: return FootballShotSubmission.Rejected(FootballShotRejectReason.BALL_UNAVAILABLE)
-            if (!FootballBallInputRules.accepts(entry.goal, entry.holder) || entry.matchLockGeneration != null ||
-                entry.entities?.hitbox?.uniqueId != hitboxId
-            ) {
-                return FootballShotSubmission.Rejected(FootballShotRejectReason.LIFECYCLE_CHANGED)
-            }
-            val acceptedCenter = entry.renderCenters.lastOrNull()
-                ?: return FootballShotSubmission.Rejected(FootballShotRejectReason.LIFECYCLE_CHANGED)
-            val lifecycle = shotLifecycleStamp(id, entry, hitboxId)
-            val submission = FootballBallInteraction.acceptShot(
-                entry.field,
-                acceptedCenter,
-                request,
-                settings,
-                entry.generation,
-                hitboxId,
-                allowsTotalArea(entry),
-                interactionScope(entry)
-            )
-            val shot = (submission as? FootballShotSubmission.Accepted)?.shot
-                ?: return (submission as FootballShotSubmission.Rejected).copy(lifecycle = lifecycle)
-            if (!entry.shots.canOffer(request.playerId)) {
-                return FootballShotSubmission.Rejected(FootballShotRejectReason.QUEUE_FULL, lifecycle)
-            }
-            val claim = FootballClickClaim(
-                request.playerId,
-                id,
-                entry.generation,
-                actionFamily(request.action),
-                playerTick
-            )
-            if (!clickClaims.claim(claim)) {
-                return FootballShotSubmission.Rejected(FootballShotRejectReason.LIFECYCLE_CHANGED, lifecycle)
-            }
-            check(entry.shots.offer(shot))
-            QueuedClickShot(id, submission, lifecycle, claim)
-        }
-        return if (scheduleTick(accepted.runtimeId, 1L)) {
-            accepted.submission
-        } else {
-            synchronized(this) {
-                entries[accepted.runtimeId]
-                    ?.takeIf { it.generation == accepted.submission.shot.generation }
-                    ?.shots
-                    ?.removePlayer(request.playerId)
-                clickClaims.release(accepted.claim)
-            }
-            FootballShotSubmission.Rejected(FootballShotRejectReason.LIFECYCLE_CHANGED, accepted.lifecycle)
-        }
-    }
+    ): FootballShotSubmission = queueShotImpl(entity, request, playerTick)
 
     internal fun queueCompensatedShot(
         aim: FootballAimRequest,
         request: FootballShotRequest,
         playerTick: Int
-    ): FootballShotSubmission {
-        val accepted = synchronized(this) {
-            if (!running) return FootballShotSubmission.Rejected(FootballShotRejectReason.BALL_UNAVAILABLE)
-            val target = compensatedTargetLocked(aim, request.location, request.gameMode, settings.shoot.range)
-                ?: return FootballShotSubmission.Rejected(FootballShotRejectReason.BALL_UNAVAILABLE)
-            val entry = entries[target.runtimeId]
-                ?: return FootballShotSubmission.Rejected(FootballShotRejectReason.BALL_UNAVAILABLE)
-            val lifecycle = shotLifecycleStamp(target.runtimeId, entry, target.hitboxId)
-            val submission = FootballBallInteraction.acceptShot(
-                entry.field,
-                target.center,
-                request,
-                settings,
-                target.generation,
-                target.hitboxId,
-                allowsTotalArea(entry),
-                interactionScope(entry)
-            )
-            val shot = (submission as? FootballShotSubmission.Accepted)?.shot
-                ?: return (submission as FootballShotSubmission.Rejected).copy(lifecycle = lifecycle)
-            if (!entry.shots.canOffer(request.playerId)) {
-                return FootballShotSubmission.Rejected(FootballShotRejectReason.QUEUE_FULL, lifecycle)
-            }
-            val claim = FootballClickClaim(
-                request.playerId,
-                target.runtimeId,
-                target.generation,
-                actionFamily(request.action),
-                playerTick
-            )
-            if (!clickClaims.claim(claim)) {
-                return FootballShotSubmission.Rejected(FootballShotRejectReason.LIFECYCLE_CHANGED)
-            }
-            check(entry.shots.offer(shot))
-            QueuedClickShot(target.runtimeId, submission, lifecycle, claim)
-        }
-        return if (scheduleTick(accepted.runtimeId, 1L)) {
-            accepted.submission
-        } else {
-            synchronized(this) {
-                entries[accepted.runtimeId]
-                    ?.takeIf { it.generation == accepted.submission.shot.generation }
-                    ?.shots
-                    ?.removePlayer(request.playerId)
-                clickClaims.release(accepted.claim)
-            }
-            FootballShotSubmission.Rejected(FootballShotRejectReason.LIFECYCLE_CHANGED, accepted.lifecycle)
-        }
-    }
-
-    private fun actionFamily(action: FootballKickAction): FootballClickActionFamily = when (action) {
-        FootballKickAction.PASS -> FootballClickActionFamily.PASS
-        FootballKickAction.POWER_SHOT -> FootballClickActionFamily.POWER_SHOT
-    }
+    ): FootballShotSubmission = queueCompensatedShotImpl(aim, request, playerTick)
 
     internal fun compensatedHoldTarget(
         aim: FootballAimRequest,
         request: FootballHoldRequest
-    ): CompensatedHoldTarget? = synchronized(this) {
-        if (!running) return null
-        val target = compensatedTargetLocked(aim, request.location, request.gameMode, settings.shoot.range)
-            ?: return null
-        val entry = entries[target.runtimeId] ?: return null
-        val entities = entry.entities ?: return null
-        if (FootballBallHolding.rejectReason(
-                entry.field,
-                target.center,
-                request,
-                settings,
-                entry.holder,
-                entry.goal,
-                allowsTotalArea(entry),
-                interactionScope(entry)
-            ) != null
-        ) return null
-        CompensatedHoldTarget(entities.hitbox, target.center)
-    }
-
-    private fun compensatedTargetLocked(
-        aim: FootballAimRequest,
-        playerLocation: FootballLocation,
-        gameMode: GameMode,
-        maximumDistance: Double
-    ): FootballTargetingHit? {
-        val candidates = entries.mapNotNull { (id, entry) ->
-            val entities = entry.entities ?: return@mapNotNull null
-            if (!FootballBallInputRules.accepts(entry.goal, entry.holder) ||
-                entry.matchLockGeneration != null || entry.renderCenters.isEmpty() ||
-                !FootballBallInteraction.eligible(
-                    entry.field,
-                    playerLocation,
-                    gameMode,
-                    allowsTotalArea(entry),
-                    interactionScope(entry)
-                )
-            ) return@mapNotNull null
-            FootballTargetingCandidate(
-                id,
-                entry.generation,
-                entities.hitbox.uniqueId,
-                entry.renderCenters.toList(),
-                maxOf(settings.visualRadius, settings.shoot.hitboxWidth.toDouble() / 2.0),
-                settings.shoot.hitboxHeight.toDouble() / 2.0
-            )
-        }
-        val target = FootballCompensatedTargeting.nearest(aim, maximumDistance, candidates) ?: return null
-        val entry = entries[target.runtimeId] ?: return null
-        return target.takeIf {
-            entry.generation == it.generation &&
-                entry.entities?.hitbox?.uniqueId == it.hitboxId &&
-                owners[it.hitboxId] == it.runtimeId
-        }
-    }
+    ): CompensatedHoldTarget? = compensatedHoldTargetImpl(aim, request)
 
     internal fun acceptsKickFeedback(stamp: FootballShotLifecycleStamp): Boolean = synchronized(this) {
         if (!running || serviceGeneration != stamp.serviceGeneration) return@synchronized false
@@ -744,91 +449,7 @@ internal class FootballBallLifecycleService(
         request: FootballHoldRequest,
         task: ScheduledTask,
         playerTick: Int
-    ): FootballHoldAttempt {
-        val accepted = synchronized(this) {
-            val id = owners[entity.uniqueId]
-                ?: return FootballHoldAttempt.Rejected(FootballHoldRejectReason.BALL_UNAVAILABLE)
-            val entry = entries[id]
-                ?: return FootballHoldAttempt.Rejected(FootballHoldRejectReason.BALL_UNAVAILABLE)
-            if (entry.matchLockGeneration != null) {
-                return FootballHoldAttempt.Rejected(FootballHoldRejectReason.BALL_UNAVAILABLE)
-            }
-            val entities = entry.entities
-                ?: return FootballHoldAttempt.Rejected(FootballHoldRejectReason.BALL_UNAVAILABLE)
-            if (entities.hitbox.uniqueId != entity.uniqueId) {
-                return FootballHoldAttempt.Rejected(FootballHoldRejectReason.BALL_UNAVAILABLE)
-            }
-            if (entries.values.any { it.field.id != id && it.holder?.playerId == request.playerId }) {
-                return FootballHoldAttempt.Rejected(FootballHoldRejectReason.PLAYER_ALREADY_HOLDING)
-            }
-            val grace = allowsTotalArea(entry)
-            val acceptedCenter = request.acceptedBallCenter ?: entry.renderCenters.lastOrNull()
-                ?: return FootballHoldAttempt.Rejected(FootballHoldRejectReason.BALL_UNAVAILABLE)
-            FootballBallHolding.rejectReason(
-                entry.field, acceptedCenter, request, settings, entry.holder, entry.goal,
-                grace, interactionScope(entry)
-            )?.let { return FootballHoldAttempt.Rejected(it) }
-            if (!clickClaims.claim(FootballClickClaim(
-                    request.playerId,
-                    id,
-                    entry.generation,
-                    FootballClickActionFamily.HOLD,
-                    playerTick
-                ))
-            ) {
-                return FootballHoldAttempt.Rejected(FootballHoldRejectReason.DEDUPLICATED)
-            }
-
-            entry.generation = generations.next()
-            invalidateRenderHistory(entry)
-            val token = ++entry.holdToken
-            val holder = FootballBallHolder(request.playerId, request.playerName, entry.generation, token)
-            val center = FootballBallHolding.center(request.location, request.yaw, settings.holding)
-            entry.holder = holder
-            entry.holdTask = task
-            entry.releasePending = false
-            entry.state = FootballMotionState(center, Vector(), grounded = false, sleeping = true)
-            entry.contacts = emptySet()
-            entry.stopConsumedPlayers = FootballBallStopping.clear(entry.stopConsumedPlayers)
-            entry.outsideTicks = 0
-            entry.playOutsideTicks = if (entry.kind == FootballBallRuntimeKind.FIELD) {
-                FootballRecoveryPolicy.nextOutOfPlayTicks(
-                    entry.playOutsideTicks,
-                    FootballRecoveryPolicy.isOutOfPlay(entry.field, center, settings.radius)
-                )
-            } else 0
-            entry.progress = FootballProgressState(center)
-            entry.controller = FootballController(request.playerId, request.playerName, FootballTouchKind.HOLD)
-            entry.shots.clear()
-            entry.playerMovementCursors.replaceWith(currentPlayerMovementBaseline())
-            invalidateStillCheck(entry)
-            entry.tickScheduled = false
-            touchTemporary(entry, FootballTemporaryBallActivity.HOLD, System.nanoTime() / 1_000_000L)
-            Triple(FootballHoldLease(id, entry.generation, token, request.playerId), entities, center)
-        }
-        val callbacks = renderCallbacks(
-            accepted.first.fieldId,
-            accepted.first.generation,
-            accepted.second,
-            accepted.third,
-            pose = null,
-            responsive = false,
-            holdLease = accepted.first
-        )
-        if (callbacks != null) {
-            module.world(accepted.third.world)?.let { world ->
-                renderer.update(
-                    accepted.second,
-                    callbacks.frame,
-                    world,
-                    callbacks.guard,
-                    callbacks.published,
-                    callbacks.failed
-                )
-            }
-        }
-        return FootballHoldAttempt.Held(accepted.first)
-    }
+    ): FootballHoldAttempt = tryHoldImpl(entity, request, task, playerTick)
 
     fun abortHold(lease: FootballHoldLease) {
         reset(lease.fieldId, FootballBallResetExpectation(lease.generation, holdToken = lease.token))
@@ -845,215 +466,9 @@ internal class FootballBallLifecycleService(
         reset(target.first, target.second)
     }
 
-    fun followHold(lease: FootballHoldLease, player: Player): Boolean {
-        val location = player.location
-        val playerLocation = FootballLocation.from(location)
-        var invalidHolder = false
-        val update = synchronized(this) {
-            val entry = entries[lease.fieldId] ?: return false
-            val holder = entry.holder
-            if (!FootballBallHolding.accepts(entry.generation, holder, lease)) return false
-            if (player.gameMode == GameMode.SPECTATOR || playerLocation.world != entry.state.position.world) {
-                invalidHolder = true
-                return@synchronized null
-            }
-            if (entry.releasePending) return true
-            val center = FootballBallHolding.center(playerLocation, location.yaw, settings.holding)
-            val moved = center != entry.state.position
-            val playOutside = if (entry.kind == FootballBallRuntimeKind.FIELD) {
-                FootballRecoveryPolicy.nextOutOfPlayTicks(
-                    entry.playOutsideTicks,
-                    FootballRecoveryPolicy.isOutOfPlay(entry.field, center, settings.radius)
-                )
-            } else 0
-            val controller = FootballController(holder!!.playerId, holder.playerName, FootballTouchKind.HOLD)
-            entry.state = FootballMotionState(center, Vector(), grounded = false, sleeping = true)
-            entry.contacts = emptySet()
-            entry.stopConsumedPlayers = FootballBallStopping.clear(entry.stopConsumedPlayers)
-            entry.outsideTicks = 0
-            entry.playOutsideTicks = playOutside
-            entry.progress = FootballProgressState(center)
-            entry.controller = controller
-            if (moved) touchTemporary(
-                entry,
-                FootballTemporaryBallActivity.HOLD_MOVEMENT,
-                System.nanoTime() / 1_000_000L
-            )
-            HoldFollowUpdate(
-                entry.field, entry.entities ?: return false, center, controller,
-                entry.generation, holder.token, moved,
-                entry.kind == FootballBallRuntimeKind.FIELD &&
-                    playOutside >= settings.recovery.playAreaOutsideTicks
-            )
-        }
-        if (invalidHolder) {
-            abortHold(lease)
-            return false
-        }
-        update ?: return false
-        if (update.recoverOut) {
-            val matchGeneration = module.matchGeneration(update.field.id)
-            resetForRecoveryFeedback(
-                update.field.id,
-                FootballBallResetExpectation(update.generation, holdToken = update.token)
-            ).onSuccess { recoveryLease ->
-                announceRecoverySafely(
-                    update.field,
-                    FootballRecoveryReason.OUT_OF_PLAY,
-                    update.controller,
-                    matchGeneration,
-                    recoveryLease
-                )
-            }
-            return false
-        }
-        module.world(update.center.world)?.let { world ->
-            if (!update.moved) return@let
-            val currentLease = FootballHoldLease(
-                update.field.id, update.generation, update.token, update.controller.playerId
-            )
-            renderCallbacks(
-                update.field.id,
-                update.generation,
-                update.entities,
-                update.center,
-                pose = null,
-                responsive = false,
-                holdLease = currentLease
-            )?.let { callbacks ->
-                renderer.update(
-                    update.entities,
-                    callbacks.frame,
-                    world,
-                    callbacks.guard,
-                    callbacks.published,
-                    callbacks.failed
-                )
-            }
-        } ?: run {
-            abortHold(lease)
-            return false
-        }
-        return true
-    }
+    fun followHold(lease: FootballHoldLease, player: Player): Boolean = followHoldImpl(lease, player)
 
-    fun requestRelease(request: FootballReleaseRequest): Boolean {
-        val attempt = synchronized(this) {
-            val entry = entries.values.firstOrNull { it.holder?.playerId == request.playerId } ?: return false
-            if (entry.matchLockGeneration != null) return false
-            val holder = entry.holder ?: return false
-            if (entry.releasePending) return true
-            if (request.gameMode == GameMode.SPECTATOR || request.world != entry.state.position.world) {
-                return@synchronized ReleaseAttempt(
-                    FootballHoldLease(entry.field.id, entry.generation, holder.token, holder.playerId),
-                    entry.state.position, settings
-                )
-            }
-            entry.releasePending = true
-            ReleaseAttempt(
-                FootballHoldLease(entry.field.id, entry.generation, holder.token, holder.playerId),
-                entry.state.position, settings
-            )
-        }
-        if (request.gameMode == GameMode.SPECTATOR || request.world != attempt.position.world) {
-            abortHold(attempt.lease)
-            return true
-        }
-        val world = module.world(attempt.position.world)
-        if (world == null) {
-            abortHold(attempt.lease)
-            return true
-        }
-        runCatching {
-            module.runAtBallLocation(Location(world, attempt.position.x, attempt.position.y, attempt.position.z)) {
-                completeRelease(attempt, request)
-            }
-        }.onFailure {
-            synchronized(this) {
-                entries[attempt.lease.fieldId]?.takeIf { entry ->
-                    FootballBallHolding.accepts(entry.generation, entry.holder, attempt.lease)
-                }?.releasePending = false
-            }
-            module.warnBall("Failed to schedule held football release for ${attempt.lease.fieldId.value}")
-        }
-        return true
-    }
-
-    private fun completeRelease(attempt: ReleaseAttempt, request: FootballReleaseRequest) {
-        val world = module.world(attempt.position.world) ?: run {
-            abortHold(attempt.lease)
-            return
-        }
-        if (FootballBallWorldPhysics.isClear(world, attempt.position, attempt.settings.radius) != true) {
-            synchronized(this) {
-                entries[attempt.lease.fieldId]?.takeIf {
-                    FootballBallHolding.accepts(it.generation, it.holder, attempt.lease)
-                }?.releasePending = false
-            }
-            return
-        }
-        val update = synchronized(this) {
-            val entry = entries[attempt.lease.fieldId] ?: return
-            if (!FootballBallHolding.accepts(entry.generation, entry.holder, attempt.lease) || !entry.releasePending) return
-            val entities = entry.entities ?: return
-            val holder = entry.holder ?: return
-            val completedAtMillis = System.nanoTime() / 1_000_000L
-            if (request.action == FootballReleaseAction.THROW) {
-                entry.kickCooldowns.extendPlayer(
-                    holder.playerId,
-                    completedAtMillis,
-                    attempt.settings.shoot.playerCooldownTicks
-                )
-            }
-            entry.generation = generations.next()
-            invalidateRenderHistory(entry)
-            clearHolder(entry)
-            entry.state = FootballMotionState(
-                attempt.position,
-                FootballReleasePolicy.velocity(request, attempt.settings),
-                grounded = false,
-                sleeping = false
-            )
-            entry.contacts = emptySet()
-            entry.stopConsumedPlayers = FootballBallStopping.clear(entry.stopConsumedPlayers)
-            entry.outsideTicks = 0
-            entry.progress = FootballProgressState(attempt.position)
-            entry.controller = FootballController(
-                holder.playerId,
-                holder.playerName,
-                FootballReleasePolicy.touchKind(request.action)
-            )
-            entry.shots.clear()
-            entry.playerMovementCursors.replaceWith(currentPlayerMovementBaseline())
-            invalidateStillCheck(entry)
-            touchTemporary(entry, FootballTemporaryBallActivity.RELEASE, completedAtMillis)
-            RenderUpdate(entry.field.id, entry.generation, entities, attempt.position)
-        }
-        val entities = update.entities!!
-        val callbacks = renderCallbacks(
-            update.fieldId,
-            update.generation,
-            entities,
-            update.position,
-            pose = null,
-            responsive = true
-        )
-        val location = Location(world, update.position.x, update.position.y, update.position.z)
-        if (callbacks != null) {
-            renderer.update(
-                entities,
-                callbacks.frame,
-                world,
-                callbacks.guard,
-                callbacks.published,
-                callbacks.failed
-            )
-        }
-        if (FootballReleasePolicy.playsKickSound(request.action)) {
-            module.playBallKick(location, attempt.settings.sound)
-        }
-        scheduleTick(update.fieldId, 1L)
-    }
+    fun requestRelease(request: FootballReleaseRequest): Boolean = requestReleaseImpl(request)
 
     fun reset(id: FootballFieldId): Result<Unit> = resetInternal(id, null).map { }
 
@@ -1118,10 +533,10 @@ internal class FootballBallLifecycleService(
         return true
     }
 
-    private fun reset(id: FootballFieldId, expectation: FootballBallResetExpectation?): Result<Unit> =
+    internal fun reset(id: FootballFieldId, expectation: FootballBallResetExpectation?): Result<Unit> =
         resetInternal(id, expectation).map { }
 
-    private fun resetForRecoveryFeedback(
+    internal fun resetForRecoveryFeedback(
         id: FootballFieldId,
         expectation: FootballBallResetExpectation?
     ): Result<RecoveryFeedbackLease> = resetInternal(id, expectation).mapCatching { lease ->
@@ -1242,7 +657,7 @@ internal class FootballBallLifecycleService(
         requestSpawn(recovery.first, recovery.third)
     }
 
-    private fun requestSpawn(id: FootballFieldId, delayTicks: Long) {
+    internal fun requestSpawn(id: FootballFieldId, delayTicks: Long) {
         val request = synchronized(this) {
             val entry = entries[id] ?: return
             if (entry.kind != FootballBallRuntimeKind.FIELD || !running ||
@@ -1308,7 +723,7 @@ internal class FootballBallLifecycleService(
         if (!accepted) removeEntities(entities) else scheduleTick(id, 1L)
     }
 
-    private fun scheduleTick(id: FootballFieldId, delay: Long): Boolean {
+    internal fun scheduleTick(id: FootballFieldId, delay: Long): Boolean {
         val request = synchronized(this) {
             val entry = entries[id] ?: return false
             if (!running || !entry.field.enabled || entry.entities == null ||
@@ -1369,546 +784,7 @@ internal class FootballBallLifecycleService(
         }
     }
 
-    private fun tick(id: FootballFieldId, generation: Long) {
-        val input = synchronized(this) {
-            val entry = entries[id] ?: return
-            if (!running || entry.generation != generation || entry.entities == null ||
-                entry.goal != null || entry.holder != null || entry.matchLockGeneration != null
-            ) return
-            val now = System.nanoTime() / 1_000_000L
-            if (entry.shots.isNotEmpty) entry.kickCooldowns.pruneExpired(now)
-            val queuedShots = buildList {
-                while (true) add(entry.shots.poll() ?: break)
-            }
-            val kickBatch = FootballKickBatchProcessor.apply(
-                entry.state.velocity,
-                queuedShots,
-                now,
-                settings,
-                entry.kickCooldowns
-            ) { acceptedShot ->
-                FootballAcceptedShotPolicy.rejectReason(
-                    acceptedShot,
-                    running,
-                    entry.generation,
-                    entry.entities?.hitbox?.uniqueId,
-                    owners[acceptedShot.hitboxId] == id,
-                    entry.holder != null,
-                    entry.goal != null
-                ) == null
-            }
-            val feedbackLifecycle = entry.entities?.hitbox?.uniqueId?.let { hitboxId ->
-                shotLifecycleStamp(id, entry, hitboxId)
-            }
-            val kickCooldownFeedback = if (feedbackLifecycle == null) {
-                emptyList()
-            } else {
-                kickBatch.outcomes.mapNotNull { outcome ->
-                    when (outcome) {
-                        is FootballKickAttemptOutcome.PlayerCooldown -> FootballKickCooldownFeedback(
-                            outcome.shot.request.playerId,
-                            outcome.deadlineMillis,
-                            feedbackLifecycle,
-                            outcome.shot.request.feedbackGeneration ?: return@mapNotNull null
-                        )
-                        is FootballKickAttemptOutcome.GlobalCooldown -> FootballKickCooldownFeedback(
-                            outcome.shot.request.playerId,
-                            outcome.deadlineMillis,
-                            feedbackLifecycle,
-                            outcome.shot.request.feedbackGeneration ?: return@mapNotNull null
-                        )
-                        is FootballKickAttemptOutcome.Applied,
-                        is FootballKickAttemptOutcome.NoVelocityChange,
-                        is FootballKickAttemptOutcome.LifecycleRejected -> null
-                    }
-                }
-            }
-            if (kickBatch.playedShot) {
-                entry.state = entry.state.copy(velocity = kickBatch.velocity, sleeping = false)
-                invalidateStillCheck(entry)
-                touchTemporary(
-                    entry,
-                    FootballTemporaryBallActivity.SHOT,
-                    System.nanoTime() / 1_000_000L
-                )
-            }
-            val shotController = kickBatch.lastSuccessfulShot?.request?.let { shot ->
-                FootballController(shot.playerId, shot.playerName, FootballTouchKind.SHOT)
-            }
-            TickInput(
-                entry.field, entry.generation, entry.state.copy(velocity = entry.state.velocity.clone()),
-                entry.pose,
-                entry.contacts.toSet(), entry.stopConsumedPlayers.toSet(), entry.outsideTicks, entry.playOutsideTicks, entry.progress,
-                entry.controller, settings, shotController, kickBatch.playedShot, kickCooldownFeedback, entry.kind, interactionScope(entry),
-                entry.playerMovementCursors.toMap()
-            )
-        }
-        input.kickCooldownFeedback.forEach { feedback ->
-            module.sendKickCooldown(
-                feedback.playerId,
-                feedback.deadlineMillis,
-                feedback.lifecycle,
-                feedback.feedbackGeneration
-            )
-        }
-        val world = module.world(input.state.position.world) ?: return recoverTechnical(id, generation, "world unavailable")
-        val trackedPlayerSnapshots = players.values.toList()
-        val playerSnapshots = trackedPlayerSnapshots.map { tracked ->
-            FootballPlayerSnapshotTimeline.forRuntime(
-                tracked,
-                input.playerMovementCursors[tracked.snapshot.playerId]
-            )
-        }
-        val outOfPlayGrace = input.kind == FootballBallRuntimeKind.FIELD && (
-            input.playOutsideTicks > 0 ||
-                FootballRecoveryPolicy.isOutOfPlay(input.field, input.state.position, input.settings.radius)
-            )
-        val retainedStopConsumedPlayers = FootballBallStopping.retainedConsumedPlayers(
-            input.state,
-            input.field,
-            playerSnapshots,
-            input.stopConsumedPlayers,
-            input.settings,
-            allowTotalArea = outOfPlayGrace,
-            scope = input.scope
-        )
-        var stoppingTouch: FootballStoppingCandidate? = null
-        var bodyTouches: List<FootballTouchCandidate> = emptyList()
-        val motionSegments = mutableListOf<FootballMotionSegment>()
-        val worldStep = runCatching {
-            FootballBallWorldPhysics.trace(world, input.state, input.settings)
-        }.getOrElse {
-            return recoverTechnical(id, generation, "world trace failed: ${it.message ?: "unknown error"}")
-        } ?: return recoverTechnical(id, generation, "ball entered an unavailable chunk or region")
-        val collision = FootballBallInteraction.resolveTrace(
-            worldStep.preparedState,
-            input.field,
-            worldStep.segments,
-            playerSnapshots,
-            input.contacts,
-            input.settings,
-            outOfPlayGrace,
-            input.scope
-        )
-        val sweptStopping = collision.impact?.let {
-            FootballBallStopping.candidateAtImpact(
-                it,
-                retainedStopConsumedPlayers,
-                input.settings,
-                input.shotController?.playerId
-            )
-        }
-        val sweptStopped = if (sweptStopping != null) {
-            runCatching {
-                FootballBallWorldPhysics.stopAtGround(world, collision.impact.contactState, input.settings)
-            }.getOrElse {
-                return recoverTechnical(id, generation, "stopping trace failed: ${it.message ?: "unknown error"}")
-            }
-        } else null
-        val stepped = if (sweptStopped != null) {
-            stoppingTouch = sweptStopping
-            motionSegments += collision.acceptedSegments
-            sweptStopped
-        } else if (collision.impact != null) {
-            val continuation = runCatching {
-                FootballBallWorldPhysics.continuePrepared(
-                    world,
-                    collision.state,
-                    input.settings,
-                    collision.remainingTime
-                )
-            }.getOrElse {
-                return recoverTechnical(id, generation, "continuation trace failed: ${it.message ?: "unknown error"}")
-            } ?: return recoverTechnical(id, generation, "ball entered an unavailable chunk or region")
-            bodyTouches = collision.touches
-            motionSegments += collision.acceptedSegments
-            motionSegments += continuation.segments
-            continuation.state
-        } else {
-            motionSegments += worldStep.segments
-            worldStep.state
-        }
-        val bodyTouch = FootballTouchAttribution.chooseBody(bodyTouches)
-        val goalEntry = if (input.kind == FootballBallRuntimeKind.FIELD) {
-            FootballGoalDetector.firstEntry(input.field, motionSegments)
-        } else null
-        if (goalEntry != null) {
-            val impactAtOrBeforeGoal = collision.impact?.let { impact ->
-                FootballGoalAttribution.impactAtOrBeforeEntry(
-                    goalEntry,
-                    impact.time,
-                    collision.acceptedSegments.size
-                )
-            } == true
-            val goalController = stoppingTouch?.takeIf { impactAtOrBeforeGoal }?.let {
-                FootballController(it.playerId, it.playerName, FootballTouchKind.STOPPING)
-            } ?: input.shotController
-                ?: bodyTouch?.takeIf { impactAtOrBeforeGoal }?.let {
-                    FootballController(it.playerId, it.playerName, FootballTouchKind.BODY)
-                }
-                ?: input.controller
-            val goalSegments = FootballGoalDetector.throughEntry(motionSegments, goalEntry)
-            val goalPose = input.settings.afterMovement(input.pose, goalSegments)
-            return acceptGoal(
-                id,
-                generation,
-                stepped.copy(position = goalEntry.position),
-                goalPose,
-                goalPose != input.pose,
-                goalController,
-                goalEntry.scoringSide,
-                input.playedShot,
-                input.settings
-            )
-        }
-        val eligibleSnapshots = playerSnapshots.filter {
-            FootballBallInteraction.eligible(input.field, it.current, it.gameMode, outOfPlayGrace, input.scope)
-        }
-        val contacts = FootballBallInteraction.contactsAt(
-            stepped.position,
-            eligibleSnapshots,
-            collision.contacts,
-            input.settings
-        )
-        val stopConsumedPlayers = if (stoppingTouch != null) {
-            retainedStopConsumedPlayers + stoppingTouch.playerId
-        } else retainedStopConsumedPlayers
-        val controller = stoppingTouch?.let {
-            FootballController(it.playerId, it.playerName, FootballTouchKind.STOPPING)
-        } ?: input.shotController
-            ?: bodyTouch?.let { FootballController(it.playerId, it.playerName, FootballTouchKind.BODY) }
-            ?: input.controller
-        val effectiveTouch = stoppingTouch != null || input.shotController != null || bodyTouch != null
-        if (!FootballBallPhysics.isFinite(stepped.position, stepped.velocity) || stepped.position.y < world.minHeight - input.settings.radius) {
-            return recoverTechnical(id, generation, "invalid ball state")
-        }
-        val nextPose = input.settings.afterMovement(input.pose, motionSegments)
-        val poseChanged = nextPose != input.pose
-        val totalOutside = if (input.kind == FootballBallRuntimeKind.FIELD) {
-            FootballBallRuntimeRules.outsideTicks(
-                input.outsideTicks,
-                FootballBallBounds.intersectsTotal(input.field, stepped.position, input.settings.radius)
-            )
-        } else 0
-        val playOutside = if (input.kind == FootballBallRuntimeKind.FIELD) {
-            FootballRecoveryPolicy.nextOutOfPlayTicks(
-                input.playOutsideTicks,
-                FootballRecoveryPolicy.isOutOfPlay(input.field, stepped.position, input.settings.radius)
-            )
-        } else 0
-        if (input.kind == FootballBallRuntimeKind.FIELD) {
-            when (FootballRecoveryPolicy.decision(
-                playOutside, input.settings.recovery.playAreaOutsideTicks,
-                totalOutside, input.settings.recovery.totalAreaOutsideTicks
-            )) {
-                FootballRecoveryDecision.FORMAL_OUT ->
-                    return recoverAutomatically(id, generation, FootballRecoveryReason.OUT_OF_PLAY)
-                FootballRecoveryDecision.TOTAL_AREA_SAFETY -> return recoverTechnical(id, generation, null)
-                FootballRecoveryDecision.NONE -> Unit
-            }
-        }
-        val progress = if (input.kind == FootballBallRuntimeKind.TEMPORARY || effectiveTouch) {
-            FootballProgressState(stepped.position)
-        } else FootballRecoveryPolicy.nextProgress(
-            input.progress, stepped.position, stepped.velocity, input.settings.physics.restSpeed,
-            input.settings.recovery.stuckProgressDistance
-        )
-        if (input.kind == FootballBallRuntimeKind.FIELD && progress.stuckTicks >= input.settings.recovery.stuckTicks) {
-            return recoverAutomatically(id, generation, FootballRecoveryReason.STUCK)
-        }
-        val commit = synchronized(this) {
-            val entry = entries[id] ?: return
-            if (entry.generation != generation || entry.entities == null || entry.goal != null || entry.holder != null || entry.matchLockGeneration != null) return
-            val activePlayerIds = players.keys.toSet()
-            entry.state = stepped
-            entry.pose = nextPose
-            entry.contacts = contacts.intersect(activePlayerIds)
-            entry.stopConsumedPlayers = stopConsumedPlayers.intersect(activePlayerIds)
-            entry.outsideTicks = totalOutside
-            entry.playOutsideTicks = playOutside
-            entry.progress = progress
-            entry.controller = controller
-            if ((entry.stillTask != null || entry.stillDue) && (
-                    effectiveTouch || stepped.position != input.state.position || !stepped.sleeping
-                )
-            ) invalidateStillCheck(entry)
-            entry.playerMovementCursors.replaceWith(
-                FootballPlayerSnapshotTimeline.advance(
-                    entry.playerMovementCursors,
-                    trackedPlayerSnapshots.filter { tracked ->
-                        players[tracked.snapshot.playerId]?.continuity == tracked.continuity
-                    },
-                    activePlayerIds
-                )
-            )
-            val temporaryActivity = when {
-                stoppingTouch != null -> FootballTemporaryBallActivity.STOPPING
-                bodyTouch != null -> FootballTemporaryBallActivity.BODY_TOUCH
-                else -> null
-            }
-            if (temporaryActivity != null) {
-                touchTemporary(entry, temporaryActivity, System.nanoTime() / 1_000_000L)
-            }
-            entry.tickScheduled = false
-            entry.entities!! to entry.shots.isNotEmpty
-        }
-        val entities = commit.first
-        val pendingShot = commit.second
-        val location = Location(world, stepped.position.x, stepped.position.y, stepped.position.z)
-        renderCallbacks(
-            id,
-            generation,
-            entities,
-            stepped.position,
-            if (poseChanged) nextPose else null,
-            responsive = true
-        )?.let { callbacks ->
-            renderer.update(
-                entities,
-                callbacks.frame,
-                world,
-                callbacks.guard,
-                callbacks.published,
-                callbacks.failed
-            )
-        }
-        if (input.playedShot) module.playBallKick(location, input.settings.sound)
-        val pendingPlayerMovement = stepped.sleeping && hasPendingPlayerMovement(id, generation)
-        if (FootballTickContinuationPolicy.shouldContinue(
-                input.kind,
-                stepped.sleeping,
-                pendingPlayerMovement,
-                playOutside > 0,
-                pendingShot
-            )
-        ) {
-            scheduleTick(id, 1L)
-        } else {
-            val dueStillToken = synchronized(this) {
-                entries[id]?.takeIf { entry ->
-                    entry.generation == generation && entry.stillDue && entry.state.sleeping &&
-                        entry.goal == null && entry.holder == null && !entry.tickScheduled
-                }?.stillToken
-            }
-            if (dueStillToken != null) {
-                recoverAutomatically(
-                    id,
-                    generation,
-                    FootballRecoveryReason.STILL,
-                    expectedStillToken = dueStillToken
-                )
-            } else {
-                scheduleStillCheck(id, generation, stepped.position, input.settings)
-            }
-        }
-    }
-
-    private fun acceptGoal(
-        id: FootballFieldId,
-        generation: Long,
-        stepped: FootballMotionState,
-        pose: FootballBallPose,
-        poseChanged: Boolean,
-        controller: FootballController?,
-        scoringSide: FootballScoringSide,
-        playedShot: Boolean,
-        settings: FootballBallSettings
-    ) {
-        val matchGeneration = module.matchGeneration(id)
-        val accepted = synchronized(this) {
-            val entry = entries[id] ?: return
-            if (entry.generation != generation || entry.entities == null || entry.goal != null || entry.holder != null || entry.matchLockGeneration != null) return
-            val token = ++entry.goalToken
-            val frozen = stepped.copy(velocity = org.bukkit.util.Vector(), sleeping = true)
-            val goal = FootballGoalLock(scoringSide, controller, frozen.position, token)
-            entry.state = frozen
-            entry.pose = pose
-            entry.contacts = emptySet()
-            entry.stopConsumedPlayers = FootballBallStopping.clear(entry.stopConsumedPlayers)
-            entry.controller = controller
-            entry.goal = goal
-            entry.tickScheduled = false
-            invalidateStillCheck(entry)
-            entry.shots.clear()
-            Triple(entry.field, entry.entities!!, goal)
-        }
-        val world = module.world(accepted.third.position.world) ?: return recoverTechnical(id, generation, "goal world unavailable")
-        val location = Location(world, accepted.third.position.x, accepted.third.position.y, accepted.third.position.z)
-        if (playedShot) module.playBallKick(location, settings.sound)
-        renderCallbacks(
-            id,
-            generation,
-            accepted.second,
-            accepted.third.position,
-            if (poseChanged) pose else null,
-            responsive = true
-        )?.let { callbacks ->
-            renderer.update(
-                accepted.second,
-                callbacks.frame,
-                world,
-                callbacks.guard,
-                callbacks.published,
-                callbacks.failed
-            )
-        }
-        val resetScheduled = scheduleGoalReset(id, generation, accepted.third, settings.goal.resetDelayTicks)
-        if (!resetScheduled) {
-            recoverTechnical(id, generation, "goal reset scheduling failed")
-            return
-        }
-        runCatching {
-            module.announceBallGoal(
-                accepted.first,
-                accepted.third,
-                location,
-                settings.feedback,
-                matchGeneration
-            ) {
-                synchronized(this) {
-                    val entry = entries[id]
-                    entry?.generation == generation && entry.goal?.token == accepted.third.token
-                }
-            }
-        }.onFailure {
-            module.warnBall("Failed to announce goal for football ${id.value}: ${it.message ?: "feedback error"}")
-        }
-    }
-
-    private fun scheduleStillCheck(id: FootballFieldId, generation: Long, position: FootballLocation, settings: FootballBallSettings) {
-        val spawn = synchronized(this) {
-            entries[id]?.takeIf { it.kind == FootballBallRuntimeKind.FIELD }?.field?.ballSpawn
-        } ?: return
-        if (!FootballRecoveryPolicy.shouldScheduleStill(position, spawn, settings.recovery.spawnSafeRadius)) return
-        val dueToken = synchronized(this) {
-            entries[id]?.takeIf { entry ->
-                entry.generation == generation && entry.stillDue && entry.state.sleeping &&
-                    entry.goal == null && entry.holder == null && !entry.tickScheduled
-            }?.stillToken
-        }
-        if (dueToken != null) {
-            recoverAutomatically(id, generation, FootballRecoveryReason.STILL, expectedStillToken = dueToken)
-            return
-        }
-        val token = synchronized(this) {
-            val entry = entries[id] ?: return
-            if (entry.generation != generation || !entry.state.sleeping || entry.goal != null || entry.holder != null ||
-                entry.tickScheduled || entry.stillTask != null || entry.stillDue
-            ) return
-            entry.stillDue = false
-            ++entry.stillToken
-        }
-        val world = module.world(position.world) ?: run {
-            recoverTechnical(id, generation, "still recovery world unavailable")
-            return
-        }
-        val task = runCatching {
-            module.runAtBallLocationLater(
-                Location(world, position.x, position.y, position.z),
-                settings.recovery.stillTicks
-            ) {
-                val shouldReset = synchronized(this) {
-                    val entry = entries[id] ?: return@runAtBallLocationLater
-                    val current = entry.generation == generation && entry.stillToken == token
-                    if (current) entry.stillTask = null
-                    val eligible = FootballDelayedTaskRules.accepts(
-                        entry.generation, generation, entry.stillToken, token,
-                        entry.state.sleeping && entry.goal == null && entry.holder == null
-                    ) && FootballRecoveryPolicy.shouldScheduleStill(
-                        entry.state.position,
-                        entry.field.ballSpawn,
-                        settings.recovery.spawnSafeRadius
-                    )
-                    if (current) entry.stillDue = eligible
-                    eligible && !entry.tickScheduled
-                }
-                if (shouldReset) {
-                    recoverAutomatically(id, generation, FootballRecoveryReason.STILL, expectedStillToken = token)
-                }
-            }
-        }.getOrElse {
-            recoverTechnical(id, generation, "still recovery scheduling failed")
-            return
-        }
-        val accepted = synchronized(this) {
-            val entry = entries[id]
-            if (entry != null && entry.generation == generation && entry.stillToken == token &&
-                entry.stillTask == null && entry.state.sleeping && entry.goal == null && entry.holder == null &&
-                !entry.tickScheduled
-            ) {
-                entry.stillTask = task
-                true
-            } else false
-        }
-        if (!accepted) task.cancel()
-    }
-
-    private fun recoverAutomatically(
-        id: FootballFieldId,
-        generation: Long,
-        reason: FootballRecoveryReason,
-        expectedStillToken: Long? = null
-    ) {
-        val snapshot = synchronized(this) {
-            entries[id]?.takeIf { it.generation == generation }?.let { Triple(it.field, it.controller, module.matchGeneration(id)) }
-        } ?: return
-        resetForRecoveryFeedback(
-            id,
-            FootballBallResetExpectation(
-                generation,
-                stillToken = expectedStillToken,
-                requireNoScheduledTick = expectedStillToken != null
-            )
-        ).onSuccess { recoveryLease ->
-            announceRecoverySafely(snapshot.first, reason, snapshot.second, snapshot.third, recoveryLease)
-        }
-    }
-
-    private fun announceRecoverySafely(
-        field: FootballField,
-        reason: FootballRecoveryReason,
-        controller: FootballController?,
-        matchGeneration: Long?,
-        lease: RecoveryFeedbackLease
-    ) {
-        runCatching {
-            module.announceBallRecovery(field, reason, controller, matchGeneration) {
-                acceptsRecoveryFeedback(lease)
-            }
-        }.onFailure {
-            module.warnBall(
-                "Failed to announce ${reason.name.lowercase()} recovery for football ${field.id.value}: " +
-                    (it.message ?: "feedback error")
-            )
-        }
-    }
-
-    private fun acceptsRecoveryFeedback(lease: RecoveryFeedbackLease): Boolean = synchronized(this) {
-        running && serviceGeneration == lease.serviceGeneration &&
-            entries[lease.fieldId]?.generation == lease.ballGeneration
-    }
-
-    private fun recoverTechnical(id: FootballFieldId, generation: Long, warning: String?) {
-        var temporary = false
-        val removed = synchronized(this) {
-            val entry = entries[id]
-            if (entry == null || entry.generation != generation ||
-                FootballBallRuntimePolicy.technicalDisposition(entry.kind) != FootballTechnicalDisposition.REMOVE
-            ) return@synchronized null
-            temporary = true
-            detachTemporaryLocked(id)
-        }
-        if (temporary) {
-            removed?.let(::removeEntities)
-            if (warning != null) module.warnBall("Removed temporary football ${id.value}: $warning")
-            return
-        }
-        reset(id, FootballBallResetExpectation(generation)).onSuccess {
-            if (warning != null) module.warnBall("Recovered football ${id.value}: $warning")
-        }
-    }
-
-    private fun clearRuntime(entry: Entry) {
+    internal fun clearRuntime(entry: Entry) {
         clearHolder(entry)
         entry.pose = FootballBallRuntimeRules.resetPose()
         entry.contacts = emptySet()
@@ -1929,13 +805,13 @@ internal class FootballBallLifecycleService(
         clickClaims.removeRuntime(entry.field.id)
     }
 
-    private fun invalidateRenderHistory(entry: Entry) {
+    internal fun invalidateRenderHistory(entry: Entry) {
         entry.renderPublishedSequence = 0L
         entry.renderCenters.clear()
         clickClaims.removeRuntime(entry.field.id)
     }
 
-    private fun clearHolder(entry: Entry) {
+    internal fun clearHolder(entry: Entry) {
         entry.holdTask?.cancel()
         entry.holdTask = null
         entry.holder = null
@@ -1943,7 +819,7 @@ internal class FootballBallLifecycleService(
         entry.holdToken++
     }
 
-    private fun invalidateStillCheck(entry: Entry): Long {
+    internal fun invalidateStillCheck(entry: Entry): Long {
         entry.stillTask?.cancel()
         entry.stillTask = null
         entry.stillDue = false
@@ -1956,37 +832,6 @@ internal class FootballBallLifecycleService(
         if (deadlineNanos <= 0L) return 1L
         val remaining = (deadlineNanos - System.nanoTime()).coerceAtLeast(0L)
         return ((remaining + 49_999_999L) / 50_000_000L).coerceAtLeast(1L)
-    }
-
-    private fun scheduleGoalReset(id: FootballFieldId, generation: Long, goal: FootballGoalLock, delayTicks: Long): Boolean {
-        val location = synchronized(this) {
-            val entry = entries[id]?.takeIf { it.generation == generation && it.goal?.token == goal.token } ?: return false
-            val position = entry.goal!!.position
-            val world = module.world(position.world) ?: return false
-            Location(world, position.x, position.y, position.z)
-        }
-        val task = runCatching {
-            module.runAtBallLocationLater(location, delayTicks) {
-                synchronized(this) {
-                    entries[id]?.takeIf { it.generation == generation && it.goal?.token == goal.token }?.let {
-                        it.goalResetTask = null
-                        it.goalResetDeadlineNanos = 0L
-                    }
-                }
-                reset(id, FootballBallResetExpectation(generation, goalToken = goal.token))
-            }
-        }.getOrNull() ?: return false
-        val accepted = synchronized(this) {
-            val entry = entries[id]
-            if (entry != null && entry.generation == generation && entry.goal?.token == goal.token && entry.matchLockGeneration == null) {
-                entry.goalResetTask?.cancel()
-                entry.goalResetTask = task
-                entry.goalResetDeadlineNanos = System.nanoTime() + delayTicks.coerceAtLeast(1L) * 50_000_000L
-                true
-            } else false
-        }
-        if (!accepted) task.cancel()
-        return accepted
     }
 
     private fun refreshStopConsumption(entry: Entry, snapshot: FootballPlayerSnapshot) {
@@ -2010,122 +855,11 @@ internal class FootballBallLifecycleService(
         }
     }
 
-    private fun renderCallbacks(
-        id: FootballFieldId,
-        generation: Long,
-        entities: FootballBallEntities,
-        center: FootballLocation,
-        pose: FootballBallPose?,
-        responsive: Boolean,
-        holdLease: FootballHoldLease? = null
-    ): RenderCallbacks? {
-        val lease = synchronized(this) {
-            val entry = entries[id] ?: return null
-            val visualId = entities.visual.uniqueId
-            val hitboxId = entities.hitbox.uniqueId
-            if (!acceptsEntityUpdate(entry, generation, visualId, hitboxId) ||
-                holdLease != null && !FootballBallHolding.accepts(entry.generation, entry.holder, holdLease)
-            ) return null
-            val previous = entry.renderCenters.lastOrNull() ?: center
-            val sequence = ++entry.renderSequence
-            RenderLease(id, generation, visualId, hitboxId, sequence, holdLease) to FootballRenderFrame(
-                id,
-                generation,
-                sequence,
-                previous,
-                center,
-                pose,
-                responsive
-            )
-        }
-        return RenderCallbacks(
-            frame = lease.second,
-            guard = {
-                synchronized(this) {
-                    acceptsRenderLifecycle(entries[id], lease.first)
-                }
-            },
-            published = {
-                synchronized(this) {
-                    val entry = entries[id] ?: return@synchronized false
-                    if (!acceptsRenderLifecycle(entry, lease.first) ||
-                        lease.first.sequence <= entry.renderPublishedSequence
-                    ) return@synchronized false
-                    entry.renderPublishedSequence = lease.first.sequence
-                    entry.renderCenters.addLast(lease.second.center)
-                    while (entry.renderCenters.size > MAX_RENDER_CENTERS) entry.renderCenters.removeFirst()
-                    true
-                }
-            },
-            failed = { handleRenderFailure(lease.first) }
-        )
-    }
-
-    private fun acceptsRenderLifecycle(entry: Entry?, lease: RenderLease): Boolean {
-        val current = entry ?: return false
-        return acceptsEntityUpdate(current, lease.generation, lease.visualId, lease.hitboxId) &&
-            (lease.holdLease == null || FootballBallHolding.accepts(
-                current.generation,
-                current.holder,
-                lease.holdLease
-            ))
-    }
-
-    private fun handleRenderFailure(
-        lease: RenderLease,
-        reason: String = "entity movement failed",
-        extraGuard: (Entry) -> Boolean = { true }
-    ) {
-        val recovery = synchronized(this) {
-            val entry = entries[lease.fieldId] ?: return
-            if (!acceptsRenderLifecycle(entry, lease) || !extraGuard(entry)) return
-            if (entry.kind == FootballBallRuntimeKind.TEMPORARY) {
-                RenderFailureRecovery(detachTemporaryLocked(lease.fieldId), temporary = true)
-            } else {
-                val removedEntities = entry.entities
-                removedEntities?.let(::forgetOwners)
-                entry.generation = generations.next()
-                entry.entities = null
-                clearRuntime(entry)
-                entry.state = FootballBallRuntimeRules.resetState(entry.field.ballSpawn)
-                entry.pose = FootballBallRuntimeRules.resetPose()
-                entry.progress = FootballProgressState(entry.field.ballSpawn)
-                entry.status = FootballBallStatus.WAITING_CHUNK
-                RenderFailureRecovery(
-                    removedEntities,
-                    temporary = false,
-                    recoveryDelay = settings.recoveryDelayTicks
-                )
-            }
-        }
-        recovery.removedEntities?.let(::removeEntities)
-        if (recovery.temporary) {
-            module.warnBall("Removed temporary football ${lease.fieldId.value}: $reason")
-        } else {
-            module.warnBall("Recovering football ${lease.fieldId.value}: $reason")
-            requestSpawn(lease.fieldId, recovery.recoveryDelay)
-        }
-    }
-
-    private fun acceptsEntityUpdate(
-        entry: Entry?,
-        generation: Long,
-        expectedVisualId: UUID,
-        expectedHitboxId: UUID
-    ): Boolean = entry != null && FootballBallEntityUpdateRules.accepts(
-        entry.generation,
-        generation,
-        entry.entities?.visual?.uniqueId,
-        expectedVisualId,
-        entry.entities?.hitbox?.uniqueId,
-        expectedHitboxId
-    )
-
-    private fun interactionScope(entry: Entry): FootballInteractionScope =
+    internal fun interactionScope(entry: Entry): FootballInteractionScope =
         FootballBallRuntimePolicy.interactionScope(entry.kind)
 
     /** Caller holds this service monitor. */
-    private fun shotLifecycleStamp(
+    internal fun shotLifecycleStamp(
         id: FootballFieldId,
         entry: Entry,
         hitboxId: UUID
@@ -2136,23 +870,23 @@ internal class FootballBallLifecycleService(
         hitboxId
     )
 
-    private fun allowsTotalArea(entry: Entry): Boolean =
+    internal fun allowsTotalArea(entry: Entry): Boolean =
         FootballBallRuntimePolicy.supportsFieldLifecycle(entry.kind) && (
             entry.playOutsideTicks > 0 ||
                 FootballRecoveryPolicy.isOutOfPlay(entry.field, entry.state.position, settings.radius)
             )
 
-    private fun currentPlayerMovementBaseline(): MutableMap<UUID, FootballPlayerMovementCursor> =
+    internal fun currentPlayerMovementBaseline(): MutableMap<UUID, FootballPlayerMovementCursor> =
         FootballPlayerSnapshotTimeline.baseline(players.values).toMutableMap()
 
-    private fun MutableMap<UUID, FootballPlayerMovementCursor>.replaceWith(
+    internal fun MutableMap<UUID, FootballPlayerMovementCursor>.replaceWith(
         next: Map<UUID, FootballPlayerMovementCursor>
     ) {
         clear()
         putAll(next)
     }
 
-    private fun hasPendingPlayerMovement(id: FootballFieldId, generation: Long): Boolean = synchronized(this) {
+    internal fun hasPendingPlayerMovement(id: FootballFieldId, generation: Long): Boolean = synchronized(this) {
         val entry = entries[id]?.takeIf { it.generation == generation } ?: return false
         players.values.any { tracked ->
             val cursor = entry.playerMovementCursors[tracked.snapshot.playerId]
@@ -2164,172 +898,14 @@ internal class FootballBallLifecycleService(
         if (current == Long.MAX_VALUE) 1L else current + 1L
     }
 
-    private fun touchTemporary(
-        entry: Entry,
-        activity: FootballTemporaryBallActivity,
-        nowMillis: Long
-    ) {
-        if (!FootballTemporaryBallActivityPolicy.refreshes(activity)) return
-        val temporary = entry.temporary ?: return
-        val nextIdle = FootballTemporaryBallRules.touchIfActive(
-            temporary.runtime.idle,
-            nowMillis,
-            settings.testBall
-        ) ?: return
-        temporary.runtime = temporary.runtime.copy(idle = nextIdle)
-    }
-
-    private fun acceptsTemporaryBallCreate(claim: FootballTemporaryBallCreateClaim): Boolean =
-        running && temporaryCreateClaims.accepts(claim, serviceGeneration)
-
-    private fun currentTemporaryBallCreateResult(
-        claim: FootballTemporaryBallCreateClaim,
-        currentResult: FootballTemporaryBallCreateResult
-    ): FootballTemporaryBallCreateResult = synchronized(this) {
-        if (acceptsTemporaryBallCreate(claim)) currentResult else FootballTemporaryBallCreateResult.SUPERSEDED
-    }
-
-    private fun generateTemporaryRuntimeId(): FootballFieldId? {
-        repeat(16) {
-            val candidate = FootballTemporaryBallRules.newRuntimeId()
-            if (module.field(candidate) == null && synchronized(this) { !entries.containsKey(candidate) }) return candidate
-        }
-        return null
-    }
-
-    private fun removeTemporary(
-        id: FootballFieldId,
-        expectation: FootballBallResetExpectation?
-    ): Result<Unit> {
-        val removed = synchronized(this) {
-            val entry = entries[id] ?: return Result.failure(IllegalStateException("field-not-found"))
-            if (entry.kind != FootballBallRuntimeKind.TEMPORARY) {
-                return Result.failure(IllegalStateException("field-not-temporary"))
-            }
-            if (!FootballBallResetRules.accepts(
-                entry.generation,
-                entry.stillToken,
-                entry.goalToken,
-                entry.holdToken,
-                expectation,
-                entry.tickScheduled
-            )
-            ) return Result.failure(IllegalStateException("stale-generation"))
-            detachTemporaryLocked(id)
-        }
-        removed?.let(::removeEntities)
-        return Result.success(Unit)
-    }
-
-    private fun detachTemporaryLocked(id: FootballFieldId): FootballBallEntities? {
-        val entry = entries[id] ?: return null
-        if (entry.kind != FootballBallRuntimeKind.TEMPORARY) return null
-        entries.remove(id)
-        entry.temporary?.let { temporary ->
-            temporary.expiryTask?.cancel()
-            temporary.expiryTask = null
-            temporaryByCreator.remove(temporary.runtime.creatorId, id)
-        }
-        clearRuntime(entry)
-        return entry.entities?.also(::forgetOwners)
-    }
-
-    private fun scheduleTemporaryExpiry(id: FootballFieldId): Boolean {
-        val request = synchronized(this) {
-            val entry = entries[id] ?: return false
-            val temporary = entry.temporary ?: return false
-            if (!running || entry.kind != FootballBallRuntimeKind.TEMPORARY || temporary.expiryTask != null) {
-                return false
-            }
-            val timeoutSettings = settings.testBall
-            val delay = FootballTemporaryBallRules.remainingTicks(
-                temporary.runtime.idle,
-                System.nanoTime() / 1_000_000L,
-                timeoutSettings
-            ).coerceAtLeast(1L)
-            Triple(
-                FootballTemporaryBallRules.expiryGuard(
-                    id,
-                    temporary.runtimeGeneration,
-                    temporary.runtime.idle,
-                    timeoutSettings
-                ),
-                timeoutSettings,
-                delay
-            )
-        }
-        val task = runCatching {
-            module.runFootballGlobalLater(request.third) {
-                checkTemporaryExpiry(request.first, request.second)
-            }
-        }.getOrElse {
-            val removed = synchronized(this) {
-                entries[request.first.runtimeId]?.takeIf { entry ->
-                    entry.temporary?.runtimeGeneration == request.first.generation
-                }?.let { detachTemporaryLocked(request.first.runtimeId) }
-            }
-            removed?.let(::removeEntities)
-            if (removed != null) {
-                module.warnBall("Removed temporary football ${request.first.runtimeId.value}: expiry scheduling failed")
-            }
-            return false
-        }
-        val accepted = synchronized(this) {
-            val entry = entries[id]
-            val temporary = entry?.temporary
-            if (running && entry?.kind == FootballBallRuntimeKind.TEMPORARY &&
-                temporary?.runtimeGeneration == request.first.generation && temporary.expiryTask == null
-            ) {
-                temporary.expiryTask = task
-                true
-            } else false
-        }
-        if (!accepted) task.cancel()
-        return accepted
-    }
-
-    private fun checkTemporaryExpiry(
-        guard: FootballTemporaryBallExpiryGuard,
-        timeoutSettings: FootballTemporaryBallSettings
-    ) {
-        var removed: FootballBallEntities? = null
-        var reschedule = false
-        synchronized(this) {
-            val entry = entries[guard.runtimeId] ?: return
-            val temporary = entry.temporary ?: return
-            if (!running || entry.kind != FootballBallRuntimeKind.TEMPORARY ||
-                temporary.runtimeGeneration != guard.generation
-            ) return
-            temporary.expiryTask = null
-            val nowMillis = System.nanoTime() / 1_000_000L
-            val currentGuard = FootballTemporaryBallRules.acceptsExpiry(
-                guard,
-                guard.runtimeId,
-                temporary.runtimeGeneration,
-                temporary.runtime.idle,
-                timeoutSettings
-            )
-            if (!temporary.committed || !currentGuard || !FootballTemporaryBallRules.expired(
-                    temporary.runtime.idle,
-                    nowMillis,
-                    timeoutSettings
-                )
-            ) {
-                reschedule = true
-            } else removed = detachTemporaryLocked(guard.runtimeId)
-        }
-        removed?.let(::removeEntities)
-        if (reschedule) scheduleTemporaryExpiry(guard.runtimeId)
-    }
-
-    private fun forgetOwners(entities: FootballBallEntities) { owners.remove(entities.visual.uniqueId); owners.remove(entities.hitbox.uniqueId) }
-    private fun removeEntities(entities: FootballBallEntities) {
+    internal fun forgetOwners(entities: FootballBallEntities) { owners.remove(entities.visual.uniqueId); owners.remove(entities.hitbox.uniqueId) }
+    internal fun removeEntities(entities: FootballBallEntities) {
         renderer.clear(entities)
         module.removeBallEntity(entities.visual)
         module.removeBallEntity(entities.hitbox)
     }
 
-    private companion object {
+    internal companion object {
         const val MAX_RENDER_CENTERS = 3
     }
 

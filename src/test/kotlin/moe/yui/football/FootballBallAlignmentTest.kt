@@ -243,23 +243,25 @@ class FootballBallAlignmentTest {
     fun `source contract keeps hitbox first shared frames lifecycle guards and accepted-only cancellation`() {
         val renderer = source("FootballBallRenderer.kt")
         val lifecycle = source("FootballBallLifecycleService.kt")
+        val recovery = source("FootballBallLifecycleRecovery.kt")
+        val tick = source("FootballBallLifecycleTick.kt")
         val listener = source("FootballBallListener.kt")
         val update = renderer.substringAfter("internal fun update(").substringBefore("\n    fun clear")
 
         assertTrue(update.indexOf("RenderEntityKind.HITBOX") < update.indexOf("RenderEntityKind.VISUAL"))
         assertEquals(2, Regex("entities,\\s+frame,").findAll(update).count())
-        val lifecycleGuard = lifecycle
-            .substringAfter("private fun acceptsRenderLifecycle")
-            .substringBefore("\n    private fun handleRenderFailure")
+        val lifecycleGuard = recovery
+            .substringAfter("internal fun FootballBallLifecycleService.acceptsRenderLifecycle")
+            .substringBefore("\ninternal fun FootballBallLifecycleService.handleRenderFailure")
         assertTrue(lifecycleGuard.contains("acceptsEntityUpdate"))
         assertTrue(lifecycleGuard.contains("FootballBallHolding.accepts"))
         assertFalse(lifecycleGuard.contains("renderSequence"))
         assertTrue(lifecycle.contains("entry.renderCenters.clear()"))
-        assertTrue(lifecycle.contains("callbacks.published"))
+        assertTrue(tick.contains("callbacks.published"))
         assertTrue(renderer.contains("request.onPublished()"))
         assertFalse(
-            lifecycle.substringAfter("private fun renderCallbacks(")
-                .substringBefore("return RenderCallbacks(")
+            recovery.substringAfter("internal fun FootballBallLifecycleService.renderCallbacks(")
+                .substringBefore("return FootballBallLifecycleService.RenderCallbacks(")
                 .contains("entry.renderCenters.addLast(center)")
         )
         assertFalse(listener.contains("claimBallClick"))
@@ -271,7 +273,7 @@ class FootballBallAlignmentTest {
     fun `temporary ball player skin override stays scoped and returns through Folia schedulers`() {
         val command = source("FootballCommand.kt")
         val module = source("FootballModule.kt")
-        val lifecycle = source("FootballBallLifecycleService.kt")
+        val temporary = source("FootballBallLifecycleTemporary.kt")
         val renderer = source("FootballBallRenderer.kt")
 
         assertTrue(command.contains("module.spawnTemporaryBall(it, args.getOrNull(1))"))
@@ -282,7 +284,7 @@ class FootballBallAlignmentTest {
         assertTrue(module.contains("runPlayerIfOnline(creatorId)"))
         assertTrue(module.contains("runAtBallLocation(target)"))
         assertTrue(module.contains("temporary_ball_skin_not_found"))
-        assertTrue(lifecycle.contains("renderer.spawn(location, runtimeId, currentSettings, profileOverride = skinOverride)"))
+        assertTrue(temporary.contains("renderer.spawn(location, runtimeId, currentSettings, profileOverride = skinOverride)"))
         assertTrue(renderer.contains("profileOverride != null -> meta.setOwnerProfile(profileOverride.clone())"))
         assertTrue(renderer.contains("fieldSkin != null -> applySkinUrl(meta, fieldSkin.textureUrl)"))
         assertTrue(renderer.contains("else -> applySkin(meta, settings.skinBase64)"))

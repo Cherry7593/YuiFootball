@@ -38,6 +38,8 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveClassifier = ""
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
     // 重定位 Kotlin，避免和服务器上其他 Kotlin 插件冲突
     relocate("kotlin", "moe.yui.football.libs.kotlin")
     relocate("org.intellij.lang.annotations", "moe.yui.football.libs.annotations.intellij")

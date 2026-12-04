@@ -21,7 +21,7 @@ internal class FootballMessages(
     /** 旧式 § 颜色字符串；占位符按原文替换。 */
     @Suppress("DEPRECATION")
     fun string(key: String, vararg replacements: Pair<String, String>): String {
-        val template = yaml.getString(key) ?: return "§c[Missing: $key]"
+        val template = yaml.getString(key) ?: return ChatColor.translateAlternateColorCodes('&', "&c[Missing: $key]")
         var message = ChatColor.translateAlternateColorCodes('&', expandHexColorCodes(template.replace("%prefix%", prefix)))
         for ((name, value) in replacements) {
             message = message.replace("{$name}", value).replace("%$name%", value)

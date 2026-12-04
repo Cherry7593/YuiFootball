@@ -105,7 +105,7 @@ class FootballBallStoppingTest {
 
     @Test
     fun `lifecycle sweep uses the rearmed consumed set for a same tick impact`() {
-        val lifecycle = source("FootballBallLifecycleService.kt")
+        val lifecycle = source("FootballBallLifecycleTick.kt")
         val sweptStopping = lifecycle.substringAfter("val sweptStopping = collision.impact?.let")
             .substringBefore("val sweptStopped")
 

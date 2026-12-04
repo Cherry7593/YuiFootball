@@ -187,10 +187,10 @@ class FootballBallHoldingTest {
 
     @Test
     fun `lifecycle hold commit clears pending kicks after rejection gates without touching kick cooldown`() {
-        val source = source("FootballBallLifecycleService.kt")
+        val source = source("FootballBallLifecycleHolding.kt")
         val body = source
-            .substringAfter("internal fun tryHold(")
-            .substringBefore("\n    fun abortHold(")
+            .substringAfter("internal fun FootballBallLifecycleService.tryHoldImpl(")
+            .substringBefore("\ninternal fun FootballBallLifecycleService.followHoldImpl(")
         val rejectionGate = body.indexOf("FootballBallHolding.rejectReason(")
         val clickClaim = body.indexOf("clickClaims.claim(")
         val generationCommit = body.indexOf("entry.generation = generations.next()")
@@ -205,13 +205,12 @@ class FootballBallHoldingTest {
 
     @Test
     fun `successful throw alone extends player kick cooldown while release admission stays independent`() {
-        val source = source("FootballBallLifecycleService.kt")
+        val source = source("FootballBallLifecycleHolding.kt")
         val admission = source
-            .substringAfter("fun requestRelease(")
-            .substringBefore("\n    private fun completeRelease(")
+            .substringAfter("internal fun FootballBallLifecycleService.requestReleaseImpl(")
+            .substringBefore("\ninternal fun FootballBallLifecycleService.completeRelease(")
         val completion = source
-            .substringAfter("private fun completeRelease(")
-            .substringBefore("\n    fun reset(")
+            .substringAfter("internal fun FootballBallLifecycleService.completeRelease(")
         val lifecycleGate = completion.indexOf("FootballBallHolding.accepts")
         val throwGate = completion.indexOf("request.action == FootballReleaseAction.THROW")
         val cooldownCommit = completion.indexOf("entry.kickCooldowns.extendPlayer")
