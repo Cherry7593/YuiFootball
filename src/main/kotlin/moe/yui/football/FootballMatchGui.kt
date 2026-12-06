@@ -8,9 +8,9 @@ import io.papermc.paper.registry.data.dialog.action.DialogAction
 import io.papermc.paper.registry.data.dialog.body.DialogBody
 import io.papermc.paper.registry.data.dialog.input.DialogInput
 import io.papermc.paper.registry.data.dialog.type.DialogType
+import moe.yui.football.FootballUi.item
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickCallback
-import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -46,7 +46,7 @@ internal object FootballMatchGuiPolicy {
     fun matchesView(generation: Long, phase: FootballMatchPhase?, current: FootballMatchSnapshot?): Boolean =
         generation == (current?.generation ?: 0L) && phase == current?.phase
 
-    val BORDER = Material.BLACK_STAINED_GLASS_PANE
+    val BORDER: Material = FootballUi.BORDER
 }
 
 internal class FootballMatchGui(private val module: FootballModule) : Listener {
@@ -57,8 +57,8 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
     fun giveTool(player: Player) {
         val item = ItemStack(Material.GOAT_HORN)
         item.editMeta { meta ->
-            meta.displayName(uiMessage("match_tool_name"))
-            meta.lore(listOf(uiMessage("match_tool_lore_1"), uiMessage("match_tool_lore_2"), uiMessage("match_tool_lore_3")))
+            meta.displayName(FootballUi.itemText(uiMessage("match_tool_name"), FootballUi.ACCENT))
+            meta.lore(listOf("match_tool_lore_1", "match_tool_lore_2", "match_tool_lore_3").map { FootballUi.itemText(uiMessage(it), FootballUi.BODY) })
             meta.persistentDataContainer.set(toolKey, PersistentDataType.BYTE, 1)
         }
         player.inventory.addItem(item).values.forEach { player.world.dropItemNaturally(player.location, it) }
@@ -241,9 +241,9 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
         val inv = Bukkit.createInventory(holder, 27, uiMessage(
             "match_gui_color_title",
             "side" to module.getMessage(if (side == FootballMatchSide.RED) "match_side_red" else "match_side_blue")
-        ))
+        ).colorIfAbsent(FootballUi.ACCENT))
         holder.backingInventory = inv
-        decorateBorder(inv, COLOR_BORDER_SLOTS)
+        FootballUi.fill(inv, COLOR_BORDER_SLOTS)
         val draft = drafts.computeIfAbsent(fieldId) { defaultDraft() }
         val snapshot = module.matches().snapshot(fieldId)
         val selected = if (side == FootballMatchSide.RED) snapshot?.redTeam?.color ?: draft.red.color else snapshot?.blueTeam?.color ?: draft.blue.color
@@ -254,9 +254,11 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
                 other -> "match_gui_color_unavailable"
                 else -> "match_gui_color_select"
             }
+            // 色块名称保留队伍颜色；选中项加附魔光效，便于一眼区分。
             inv.setItem(slot, item(colorMaterial(color),
-                Component.text(colorName(color), color.textColor).decorate(TextDecoration.BOLD),
-                listOf(uiMessage(state))))
+                colorLabel(color).decorate(TextDecoration.BOLD),
+                listOf(uiMessage(state)),
+                glint = color == selected))
         }
         inv.setItem(SLOT_COLOR_RETURN, item(Material.ARROW, uiMessage("match_gui_return")))
         inv.setItem(SLOT_COLOR_CLOSE, item(Material.BARRIER, uiMessage("gui_close")))
@@ -265,9 +267,9 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
 
     private fun build(playerId: UUID, field: FootballField, snapshot: FootballMatchSnapshot?): Inventory {
         val holder = Holder(playerId, field.id, snapshot?.generation ?: 0L, snapshot?.phase)
-        val inv = Bukkit.createInventory(holder, 54, uiMessage("match_gui_title", "id" to field.id.value))
+        val inv = Bukkit.createInventory(holder, 54, uiMessage("match_gui_title", "id" to field.id.value).colorIfAbsent(FootballUi.ACCENT))
         holder.backingInventory = inv
-        decorateBorder(inv, MAIN_BORDER_SLOTS)
+        FootballUi.fill(inv, MAIN_BORDER_SLOTS)
         val draft = drafts.computeIfAbsent(field.id) { defaultDraft() }
         val red = snapshot?.redTeam ?: draft.red; val blue = snapshot?.blueTeam ?: draft.blue
         inv.setItem(SLOT_INFO, item(Material.PAPER, uiMessage("match_gui_info"), listOf(
@@ -407,20 +409,19 @@ internal class FootballMatchGui(private val module: FootballModule) : Listener {
     )
     private fun readyItem(material: Material, key: String, players: List<FootballMatchPlayer>): ItemStack = item(
         material, uiMessage(key, "count" to players.size.toString()),
-        players.map { noItalic(Component.text(it.playerName, NamedTextColor.GRAY)) }.ifEmpty { listOf(uiMessage("match_gui_ready_empty")) }
+        players.map { Component.text(it.playerName, FootballUi.BODY) }
+            .ifEmpty { listOf(uiMessage("match_gui_ready_empty")) }
     )
     private fun scoreItem(side: FootballMatchSide, score: Int): ItemStack = item(
         if (side == FootballMatchSide.RED) Material.REDSTONE else Material.LAPIS_LAZULI,
         uiMessage(if (side == FootballMatchSide.RED) "match_gui_red_score" else "match_gui_blue_score"),
         listOf(uiMessage("match_gui_score_value", "score" to score.toString()), uiMessage("match_gui_score_click"))
     )
-    private fun decorateBorder(inventory: Inventory, slots: Set<Int>) {
-        val pane = item(FootballMatchGuiPolicy.BORDER, noItalic(Component.text(" ")))
-        slots.forEach { inventory.setItem(it, pane.clone()) }
-    }
     private fun uiMessage(key: String, vararg placeholders: Pair<String, String>): Component =
-        noItalic(module.getLiteralMessageComponent(key, *placeholders))
-    private fun noItalic(component: Component): Component = component.decoration(TextDecoration.ITALIC, false)
+        module.getLiteralMessageComponent(key, *placeholders)
+    /** 颜色名称：允许配置文案自带格式，未着色时回落到该队伍颜色。 */
+    private fun colorLabel(color: FootballMatchColor): Component =
+        module.getLiteralMessageComponent("match_color_${color.configName}").colorIfAbsent(color.textColor)
     private fun phaseName(phase: FootballMatchPhase?): String = module.getMessage(when (phase) {
         null -> "match_phase_idle"
         FootballMatchPhase.COUNTDOWN -> "match_phase_countdown"

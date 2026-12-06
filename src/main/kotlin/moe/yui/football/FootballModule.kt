@@ -337,14 +337,14 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
     fun world(name: String): World? = Bukkit.getWorld(name)
     fun ballStatus(id: FootballFieldId): FootballBallStatus =
         if (::ballService.isInitialized) ballService.status(id) else FootballBallStatus.DISABLED
-    fun ballStatusText(id: FootballFieldId): String = getMessage(ballStatus(id).messageKey)
-    fun ballRuntimeText(id: FootballFieldId): String {
+    fun ballRuntimeText(id: FootballFieldId): Component {
         val view = if (::ballService.isInitialized) ballService.feedbackView(id) else null
-        return if (view?.goal != null) getMessage("ball_runtime_goal_locked") else ballStatusText(id)
+        return getLiteralMessageComponent(if (view?.goal != null) "ball_runtime_goal_locked" else ballStatus(id).messageKey)
     }
-    fun ballControllerText(id: FootballFieldId): String =
-        if (::ballService.isInitialized) ballService.feedbackView(id)?.controller?.playerName ?: getMessage("ball_controller_none")
-        else getMessage("ball_controller_none")
+    fun ballControllerText(id: FootballFieldId): Component {
+        val controller = if (::ballService.isInitialized) ballService.feedbackView(id)?.controller else null
+        return controller?.let { Component.text(it.playerName) } ?: getLiteralMessageComponent("ball_controller_none")
+    }
     fun ballFeedbackViews(): List<FootballBallFeedbackView> =
         if (::ballService.isInitialized) ballService.feedbackViews() else emptyList()
     fun ballDiameter(): Double = ballSettings.diameter
@@ -927,9 +927,9 @@ internal class FootballModule(private val plugin: YuiFootballPlugin) {
     }
 
     /** 多行消息逐行发送。 */
-    fun sendLiteralRaw(sender: CommandSender?, key: String, vararg replacements: Pair<String, String>) {
+    fun sendLines(sender: CommandSender?, key: String, vararg replacements: Pair<String, TextReplacement>) {
         if (sender == null) return
-        plugin.messages.lines(key, literal(replacements)).forEach(sender::sendMessage)
+        plugin.messages.lines(key, replacements.toMap()).forEach(sender::sendMessage)
     }
 
     private fun literal(replacements: Array<out Pair<String, String>>): Map<String, TextReplacement> =

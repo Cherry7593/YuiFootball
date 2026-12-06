@@ -159,7 +159,7 @@ class TextRenderer {
                 is TextReplacement.Literal -> Component.text(replacement.value)
                     .style(style)
                     .withNonItalicDefaultDeep()
-                is TextReplacement.ComponentValue -> replacement.value
+                is TextReplacement.ComponentValue -> replacement.value.applyFallbackStyle(style)
                 is TextReplacement.Styled -> renderTrusted(replacement.value)
             }
             append(component)

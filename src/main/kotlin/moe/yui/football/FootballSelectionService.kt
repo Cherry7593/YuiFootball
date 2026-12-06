@@ -3,7 +3,6 @@ package moe.yui.football
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Color
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
@@ -140,14 +139,14 @@ internal class FootballSelectionService(private val module: FootballModule) : Li
     fun giveTool(player: Player, notify: Boolean = true) {
         val tool = ItemStack(Material.GOLDEN_HOE)
         tool.editMeta { meta ->
-            meta.displayName(styledMessage("tool_name"))
+            meta.displayName(FootballUi.itemText(styledMessage("tool_name"), FootballUi.ACCENT))
             meta.lore(listOf(
                 styledMessage("tool_lore_left"),
                 styledMessage("tool_lore_right"),
                 styledMessage("tool_lore_confirm"),
                 Component.empty(),
                 styledMessage("tool_lore_admin")
-            ))
+            ).map { FootballUi.itemText(it, FootballUi.BODY) })
             meta.isUnbreakable = true
             meta.setEnchantmentGlintOverride(true)
             meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES)
@@ -304,7 +303,6 @@ internal class FootballSelectionService(private val module: FootballModule) : Li
         module.getLiteralMessageComponent("stage_${stage.name.lowercase()}")
 
     private fun styledMessage(key: String): Component = module.getLiteralMessageComponent(key)
-        .decoration(TextDecoration.ITALIC, false)
 
     private fun stageColor(stage: FootballCreationStage) = when (stage) {
         FootballCreationStage.TOTAL_AREA -> Color.WHITE; FootballCreationStage.PLAY_AREA -> Color.LIME

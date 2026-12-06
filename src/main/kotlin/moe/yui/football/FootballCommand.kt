@@ -2,6 +2,7 @@ package moe.yui.football
 
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
+import net.kyori.adventure.text.event.ClickEvent
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import java.util.UUID
@@ -39,7 +40,7 @@ internal class FootballCommand(private val module: FootballModule) : BasicComman
             sender.hasPermission(FootballPermissions.REFEREE)
         )
         if (!permitted) { module.sendLiteralMsg(sender, "no_permission"); return }
-        if (args.isEmpty()) { module.sendLiteralRaw(sender, "help"); return }
+        if (args.isEmpty()) { module.sendLines(sender, "help"); return }
         when (action) {
             "tool" -> player(sender)?.let { module.selection().giveTool(it) }
             "referee" -> player(sender)?.let(module::giveRefereeTool)
@@ -59,14 +60,17 @@ internal class FootballCommand(private val module: FootballModule) : BasicComman
             "delete" -> delete(sender, args)
             "reload" -> reload(sender)
             "gui" -> player(sender)?.let(module::openGui)
-            else -> module.sendLiteralRaw(sender, "help")
+            else -> module.sendLines(sender, "help")
         }
     }
 
     private fun reload(sender: CommandSender) {
         runCatching { module.reload() }
             .onSuccess { module.sendLiteralMsg(sender, "reload_success", "count" to module.fields().size.toString()) }
-            .onFailure { module.sendLiteralMsg(sender, "operation_failed", "reason" to (it.message ?: it.javaClass.simpleName)) }
+            .onFailure { error ->
+                module.plugin().logger.log(java.util.logging.Level.WARNING, "Failed to reload YuiFootball", error)
+                module.sendLiteralMsg(sender, "operation_failed", "reason" to module.getMessage("error_unknown"))
+            }
     }
 
     private fun create(sender: CommandSender, args: Array<out String>) {
@@ -117,10 +121,16 @@ internal class FootballCommand(private val module: FootballModule) : BasicComman
     private fun info(sender: CommandSender, args: Array<out String>) {
         val id = id(sender, args.getOrNull(1)) ?: return
         val field = module.field(id) ?: run { module.sendLiteralMsg(sender, "field_not_found", "id" to id.value); return }
-        module.sendLiteralRaw(sender, "info", "id" to id.value, "world" to field.totalArea.world, "enabled" to field.enabled.toString(),
-            "ball" to module.ballRuntimeText(id), "controller" to module.ballControllerText(id),
-            "saturation" to field.effects.saturation.toString(), "weakness" to field.effects.weakness.toString(),
-            "blindness" to field.effects.blindness.toString(), "block_break_protection" to field.buffs.blockBreakProtection.toString())
+        fun state(enabled: Boolean) = TextReplacement.ComponentValue(
+            module.getLiteralMessageComponent(if (enabled) "info_on" else "info_off")
+        )
+        module.sendLines(sender, "info",
+            "id" to TextReplacement.Literal(id.value), "world" to TextReplacement.Literal(field.totalArea.world),
+            "enabled" to state(field.enabled),
+            "ball" to TextReplacement.ComponentValue(module.ballRuntimeText(id)),
+            "controller" to TextReplacement.ComponentValue(module.ballControllerText(id)),
+            "saturation" to state(field.effects.saturation), "weakness" to state(field.effects.weakness),
+            "blindness" to state(field.effects.blindness), "block_break_protection" to state(field.buffs.blockBreakProtection))
     }
 
     private fun reset(sender: CommandSender, args: Array<out String>) {
@@ -138,7 +148,10 @@ internal class FootballCommand(private val module: FootballModule) : BasicComman
         val now = System.nanoTime() / 1_000_000L
         deleteConfirmations.entries.removeIf { now - it.value > DELETE_CONFIRM_MILLIS }
         if (!args.getOrNull(2).equals("confirm", true) || deleteConfirmations[key]?.let { now - it <= DELETE_CONFIRM_MILLIS } != true) {
-            deleteConfirmations[key] = now; module.sendLiteralMsg(p, "delete_confirm", "id" to id.value); return
+            deleteConfirmations[key] = now
+            p.sendMessage(module.getLiteralMessageComponent("delete_confirm", "id" to id.value)
+                .clickEvent(ClickEvent.suggestCommand("/yf delete ${id.value} confirm")))
+            return
         }
         module.disableAndArchiveField(id).onSuccess { module.sendLiteralMsg(p, "field_archived", "id" to id.value) }
             .onFailure { module.sendLiteralMsg(p, "operation_failed", "reason" to module.describeFailure(it.message)) }

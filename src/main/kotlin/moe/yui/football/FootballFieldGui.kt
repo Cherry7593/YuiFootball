@@ -1,7 +1,7 @@
 package moe.yui.football
 
+import moe.yui.football.FootballUi.item
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -11,15 +11,7 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
-import org.bukkit.inventory.ItemStack
 import java.util.UUID
-
-internal fun item(material: Material, name: Component, lore: List<Component> = emptyList()) = ItemStack(material).also { stack ->
-    stack.editMeta { meta ->
-        meta.displayName(name.decoration(TextDecoration.ITALIC, false))
-        meta.lore(lore.map { it.decoration(TextDecoration.ITALIC, false) })
-    }
-}
 
 internal class FootballFieldGui(private val module: FootballModule) : Listener {
     fun openCurrent(player: Player) {
@@ -91,45 +83,53 @@ internal class FootballFieldGui(private val module: FootballModule) : Listener {
 
     private fun build(playerId: UUID, field: FootballField): Inventory {
         val holder = Holder(playerId, field.id)
-        val inv = Bukkit.createInventory(holder, SIZE, Component.text(module.getMessage("gui_title", "id" to field.id.value)))
+        val inv = Bukkit.createInventory(holder, SIZE, text("gui_title", "id" to field.id.value).colorIfAbsent(FootballUi.ACCENT))
         holder.backingInventory = inv
-        inv.setItem(SLOT_INFO, item(Material.PAPER, module.getMessage("gui_info_name"), listOf(
-            module.getMessage("gui_info_id", "id" to field.id.value),
-            module.getMessage("gui_info_world", "world" to field.totalArea.world),
-            module.getMessage("gui_info_ball", "status" to module.ballRuntimeText(field.id)),
-            module.getMessage("gui_info_controller", "player" to module.ballControllerText(field.id))
+        FootballUi.fill(inv)
+        val ball = module.getMessageComponent("gui_info_ball", "status" to TextReplacement.ComponentValue(module.ballRuntimeText(field.id)))
+        val controller = module.getMessageComponent("gui_info_controller", "player" to TextReplacement.ComponentValue(module.ballControllerText(field.id)))
+        inv.setItem(SLOT_INFO, item(Material.PAPER, text("gui_info_name"), listOf(
+            text("gui_info_id", "id" to field.id.value),
+            text("gui_info_world", "world" to field.totalArea.world),
+            ball, controller
         )))
-        inv.setItem(SLOT_ENABLED, toggle(Material.LEVER, module.getMessage("gui_enabled_name"), field.enabled))
-        inv.setItem(SLOT_EFFECT_HELP, item(Material.BOOK, module.getMessage("gui_effect_help_name"), listOf(
-            module.getMessage("gui_effect_help_1"), module.getMessage("gui_effect_help_2"),
-            module.getMessage("gui_effect_help_3"), module.getMessage("gui_effect_help_4")
+        inv.setItem(SLOT_ENABLED, toggle(Material.LEVER, "gui_enabled_name", field.enabled))
+        inv.setItem(SLOT_EFFECT_HELP, item(Material.BOOK, text("gui_effect_help_name"), listOf(
+            text("gui_effect_help_1"), text("gui_effect_help_2"),
+            text("gui_effect_help_3"), text("gui_effect_help_4")
         )))
-        inv.setItem(SLOT_SATURATION, toggle(Material.GOLDEN_CARROT, module.getMessage("gui_saturation_name"), field.effects.saturation))
-        inv.setItem(SLOT_WEAKNESS, toggle(Material.FERMENTED_SPIDER_EYE, module.getMessage("gui_weakness_name"), field.effects.weakness))
-        inv.setItem(SLOT_BLINDNESS, toggle(Material.INK_SAC, module.getMessage("gui_blindness_name"), field.effects.blindness))
+        inv.setItem(SLOT_SATURATION, toggle(Material.GOLDEN_CARROT, "gui_saturation_name", field.effects.saturation))
+        inv.setItem(SLOT_WEAKNESS, toggle(Material.FERMENTED_SPIDER_EYE, "gui_weakness_name", field.effects.weakness))
+        inv.setItem(SLOT_BLINDNESS, toggle(Material.INK_SAC, "gui_blindness_name", field.effects.blindness))
         inv.setItem(SLOT_BLOCK_BREAK_PROTECTION, toggle(
             Material.IRON_PICKAXE,
-            module.getMessage("gui_block_break_protection_name"),
+            "gui_block_break_protection_name",
             field.buffs.blockBreakProtection
         ))
         val ballHelpPrefix = if (module.usesSplitKickControls()) "gui_ball_help" else "gui_ball_help_legacy"
-        inv.setItem(SLOT_BALL_HELP, item(Material.SLIME_BALL, module.getMessage("gui_ball_help_name"), listOf(
-            module.getMessage("${ballHelpPrefix}_1"),
-            module.getMessage("${ballHelpPrefix}_2"),
-            module.getMessage("${ballHelpPrefix}_3")
+        inv.setItem(SLOT_BALL_HELP, item(Material.SLIME_BALL, text("gui_ball_help_name"), listOf(
+            text("${ballHelpPrefix}_1"),
+            text("${ballHelpPrefix}_2"),
+            text("${ballHelpPrefix}_3")
         )))
-        inv.setItem(SLOT_BALL_RESET, item(Material.RECOVERY_COMPASS, module.getMessage("gui_ball_reset_name"), listOf(
-            module.getMessage("gui_info_ball", "status" to module.ballRuntimeText(field.id)),
-            module.getMessage("gui_info_controller", "player" to module.ballControllerText(field.id)),
-            module.getMessage("gui_ball_reset_lore")
+        inv.setItem(SLOT_BALL_RESET, item(Material.RECOVERY_COMPASS, text("gui_ball_reset_name"), listOf(
+            ball, controller,
+            text("gui_ball_reset_lore")
         )))
-        inv.setItem(SLOT_CLOSE, item(Material.BARRIER, module.getMessage("gui_close")))
+        inv.setItem(SLOT_CLOSE, item(Material.BARRIER, text("gui_close")))
         return inv
     }
 
-    private fun toggle(material: Material, name: String, enabled: Boolean) = item(material, name, listOf(module.getMessage(if (enabled) "gui_on" else "gui_off")))
-    private fun item(material: Material, name: String, lore: List<String> = emptyList()) =
-        item(material, Component.text(name), lore.map { Component.text(it) })
+    private fun toggle(material: Material, nameKey: String, enabled: Boolean) = item(
+        material,
+        text(nameKey),
+        listOf(text(if (enabled) "gui_on" else "gui_off")),
+        glint = enabled
+    )
+
+    /** 管理员可配置文案（支持 & 颜色）；动态值按字面量插入。 */
+    private fun text(key: String, vararg replacements: Pair<String, String>): Component =
+        module.getLiteralMessageComponent(key, *replacements)
 
     private class Holder(val playerId: UUID, val fieldId: FootballFieldId) : InventoryHolder {
         lateinit var backingInventory: Inventory
@@ -137,9 +137,9 @@ internal class FootballFieldGui(private val module: FootballModule) : Listener {
     }
 
     companion object {
-        const val SIZE = 54; const val SLOT_INFO = 11; const val SLOT_ENABLED = 15; const val SLOT_EFFECT_HELP = 18
+        const val SIZE = 54; const val SLOT_INFO = 11; const val SLOT_ENABLED = 15; const val SLOT_EFFECT_HELP = 24
         const val SLOT_SATURATION = 19; const val SLOT_WEAKNESS = 20; const val SLOT_BLINDNESS = 21
         const val SLOT_BLOCK_BREAK_PROTECTION = 22
-        const val SLOT_BALL_HELP = 27; const val SLOT_BALL_RESET = 28; const val SLOT_CLOSE = 49
+        const val SLOT_BALL_HELP = 34; const val SLOT_BALL_RESET = 28; const val SLOT_CLOSE = 49
     }
 }

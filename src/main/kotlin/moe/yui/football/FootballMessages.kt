@@ -21,7 +21,7 @@ internal class FootballMessages(
     /** 旧式 § 颜色字符串；占位符按原文替换。 */
     @Suppress("DEPRECATION")
     fun string(key: String, vararg replacements: Pair<String, String>): String {
-        val template = yaml.getString(key) ?: return ChatColor.translateAlternateColorCodes('&', "&c[Missing: $key]")
+        val template = yaml.getString(key) ?: MISSING_MESSAGE
         var message = ChatColor.translateAlternateColorCodes('&', expandHexColorCodes(template.replace("%prefix%", prefix)))
         for ((name, value) in replacements) {
             message = message.replace("{$name}", value).replace("%$name%", value)
@@ -31,7 +31,7 @@ internal class FootballMessages(
 
     fun component(key: String, replacements: Map<String, TextReplacement>): Component {
         val template = yaml.getString(key)
-            ?: return renderer.configured("&c[Missing: {path}]", mapOf("path" to TextReplacement.Literal(key)))
+            ?: return renderer.configured(MISSING_MESSAGE)
         return renderer.configured(template, withPrefix(replacements))
     }
 
@@ -48,6 +48,7 @@ internal class FootballMessages(
 
     companion object {
         private const val FILE = "messages.yml"
+        private const val MISSING_MESSAGE = "&#FF6B6B提示暂不可用，请联系管理员"
         private const val DEFAULT_PREFIX = "&#DDDDDD≡ &#FFBB55&lYuiFootball&#DDDDDD » &r"
         private val HEX_CODE = Regex("([&§])#([0-9a-fA-F]{6})")
 

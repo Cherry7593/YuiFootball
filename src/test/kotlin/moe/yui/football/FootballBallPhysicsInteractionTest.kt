@@ -291,7 +291,7 @@ class FootballBallPhysicsInteractionTest {
     }
 
     @Test fun `gui reserves only the documented football control slots`() {
-        assertEquals(27, FootballFieldGui.SLOT_BALL_HELP)
+        assertEquals(34, FootballFieldGui.SLOT_BALL_HELP)
         assertEquals(28, FootballFieldGui.SLOT_BALL_RESET)
         assertTrue("reset" in FootballCommand.SUBCOMMANDS)
         assertTrue("reset" in FootballCommand.FIELD_COMMANDS)

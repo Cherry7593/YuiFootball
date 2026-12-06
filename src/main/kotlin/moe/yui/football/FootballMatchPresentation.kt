@@ -2,7 +2,6 @@ package moe.yui.football
 
 import net.kyori.adventure.bossbar.BossBar
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.title.Title
 import org.bukkit.SoundCategory
@@ -92,13 +91,9 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
 
     fun announceRefereeBroadcast(fieldId: FootballFieldId, refereeName: String, content: String) {
         val field = module.field(fieldId) ?: return
-        val literalContent = noItalic(Component.text(content, NamedTextColor.YELLOW).decorate(TextDecoration.BOLD))
-        val title = renderTemplate(module.getMessage("match_referee_broadcast_title"), mapOf("content" to literalContent))
+        val title = message("match_referee_broadcast_title", "content" to content)
         val subtitle = message("match_referee_broadcast_subtitle")
-        val chat = renderTemplate(
-            module.getMessage("match_referee_broadcast_chat"),
-            mapOf("referee" to noItalic(Component.text(refereeName)), "content" to noItalic(Component.text(content)))
-        )
+        val chat = message("match_referee_broadcast_chat", "referee" to refereeName, "content" to content)
         module.onlinePlayerIds().forEach { playerId -> module.runPlayerIfOnline(playerId) { player ->
             if (!FootballMatchAudiencePolicy.contains(field, FootballLocation.from(player.location))) return@runPlayerIfOnline
             player.showTitle(Title.title(title, subtitle, Title.Times.times(Duration.ofMillis(150), Duration.ofSeconds(4), Duration.ofMillis(500))))
@@ -121,11 +116,11 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         "match_score_updated",
         mapOf(
             "side" to message(if (side == FootballMatchSide.RED) "match_side_red" else "match_side_blue"),
-            "delta" to noItalic(Component.text(if (delta > 0) "+$delta" else delta.toString(), NamedTextColor.WHITE)),
+            "delta" to noItalic(Component.text(if (delta > 0) "+$delta" else delta.toString(), FootballUi.BODY)),
             "red" to team(snapshot.redTeam),
-            "red_score" to noItalic(Component.text(snapshot.redScore.toString(), NamedTextColor.WHITE)),
+            "red_score" to noItalic(Component.text(snapshot.redScore.toString(), FootballUi.BODY)),
             "blue" to team(snapshot.blueTeam),
-            "blue_score" to noItalic(Component.text(snapshot.blueScore.toString(), NamedTextColor.WHITE))
+            "blue_score" to noItalic(Component.text(snapshot.blueScore.toString(), FootballUi.BODY))
         )
     )
 
@@ -212,7 +207,7 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
 
     private fun status(snapshot: FootballMatchSnapshot): List<Component> = buildList {
         add(message("match_status_header"))
-        add(team(snapshot.redTeam).append(Component.text("  ${snapshot.redScore}  -  ${snapshot.blueScore}  ", NamedTextColor.WHITE)).append(team(snapshot.blueTeam)))
+        add(team(snapshot.redTeam).append(Component.text("  ${snapshot.redScore}  -  ${snapshot.blueScore}  ", FootballUi.BODY)).append(team(snapshot.blueTeam)))
         add(message("match_status_time", "time" to formatTime(snapshot.remainingDisplaySeconds)))
         addStatsSections(this, snapshot.redTeam, snapshot.blueTeam, snapshot.stats, snapshot.roster)
         add(message("match_status_footer"))
@@ -222,10 +217,10 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         if (snapshot.phase == FootballMatchPhase.PREPARING) {
             return message("match_bossbar_preparing_prefix")
                 .append(team(snapshot.redTeam))
-                .append(Component.text(" ", NamedTextColor.WHITE).append(rosterSummary(snapshot.candidates.red)))
-                .append(Component.text("  |  ", NamedTextColor.WHITE))
+                .append(Component.text(" ", FootballUi.BODY).append(rosterSummary(snapshot.candidates.red)))
+                .append(Component.text("  |  ", FootballUi.BODY))
                 .append(team(snapshot.blueTeam))
-                .append(Component.text(" ", NamedTextColor.WHITE).append(rosterSummary(snapshot.candidates.blue)))
+                .append(Component.text(" ", FootballUi.BODY).append(rosterSummary(snapshot.candidates.blue)))
         }
         val suffix = when (snapshot.phase) {
             FootballMatchPhase.PREPARING -> message("match_phase_preparing")
@@ -234,8 +229,8 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
             FootballMatchPhase.PAUSED -> message("match_bossbar_paused", "time" to formatTime(snapshot.remainingDisplaySeconds))
             FootballMatchPhase.AWAITING_DECISION -> message("match_bossbar_decision", "seconds" to snapshot.decisionDisplaySeconds.toString())
         }
-        return team(snapshot.redTeam).append(Component.text(" ${snapshot.redScore}  vs  ${snapshot.blueScore} ", NamedTextColor.WHITE))
-            .append(team(snapshot.blueTeam)).append(Component.text(" · ", NamedTextColor.GOLD).append(suffix))
+        return team(snapshot.redTeam).append(Component.text(" ${snapshot.redScore} 比 ${snapshot.blueScore} ", FootballUi.BODY))
+            .append(team(snapshot.blueTeam)).append(Component.text(" · ", FootballUi.ACCENT).append(suffix))
     }
 
     private fun rosterSummary(players: List<FootballMatchPlayer>): Component {
@@ -272,14 +267,14 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         addSimplePlayerSection(target, "match_report_other_outs", stats.otherOuts)
         if (stats.unknownOuts > 0) {
             target += message("match_report_unknown_outs")
-            target += noItalic(Component.text("  ${module.getMessage("match_unknown_player")} ×${stats.unknownOuts}", NamedTextColor.GRAY))
+            target += noItalic(Component.text("  ${module.getMessage("match_unknown_player")} ×${stats.unknownOuts}", FootballUi.MUTED))
         }
         if (stats.adjustments.isNotEmpty()) {
             target += message("match_report_adjustments")
             stats.adjustments.forEach { adjustment ->
                 val teamName = if (adjustment.side == FootballMatchSide.RED) red.name else blue.name
                 val delta = if (adjustment.delta > 0) "+${adjustment.delta}" else adjustment.delta.toString()
-                target += noItalic(Component.text("  $teamName $delta · ${adjustment.refereeName}", NamedTextColor.GRAY))
+                target += noItalic(Component.text("  $teamName $delta · ${adjustment.refereeName}", FootballUi.MUTED))
             }
             target += message("match_report_adjustment_note")
         }
@@ -292,18 +287,18 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
         if (lines.isEmpty() && unknown <= 0) return
         target += teamSectionHeading(key, team)
         lines.forEach { line ->
-            var component = noItalic(Component.text("  ${line.player.playerName} ×${line.player.count}", NamedTextColor.GRAY))
+            var component = noItalic(Component.text("  ${line.player.playerName} ×${line.player.count}", FootballUi.MUTED))
             if (line.ownGoal) component = component.append(message("match_report_own_goal_suffix"))
             if (line.otherPlayer) component = component.append(message("match_report_other_goal_suffix"))
             target += component
         }
-        if (unknown > 0) target += noItalic(Component.text("  ${module.getMessage("match_unknown_player")} ×$unknown", NamedTextColor.GRAY))
+        if (unknown > 0) target += noItalic(Component.text("  ${module.getMessage("match_unknown_player")} ×$unknown", FootballUi.MUTED))
     }
 
     private fun addSimplePlayerSection(target: MutableList<Component>, key: String, players: List<FootballMatchPlayerCount>) {
         if (players.isEmpty()) return
         target += message(key)
-        players.forEach { target += noItalic(Component.text("  ${it.playerName} ×${it.count}", NamedTextColor.GRAY)) }
+        players.forEach { target += noItalic(Component.text("  ${it.playerName} ×${it.count}", FootballUi.MUTED)) }
     }
 
     private fun addTeamPlayerSection(
@@ -311,16 +306,16 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
     ) {
         if (players.isEmpty()) return
         target += teamSectionHeading(key, team)
-        players.forEach { target += noItalic(Component.text("  ${it.playerName} ×${it.count}", NamedTextColor.GRAY)) }
+        players.forEach { target += noItalic(Component.text("  ${it.playerName} ×${it.count}", FootballUi.MUTED)) }
     }
 
     private fun scoreLine(result: FootballMatchResult): Component = team(result.redTeam)
-        .append(Component.text("  ${result.redScore}  -  ${result.blueScore}  ", NamedTextColor.WHITE)).append(team(result.blueTeam))
+        .append(Component.text("  ${result.redScore}  -  ${result.blueScore}  ", FootballUi.BODY)).append(team(result.blueTeam))
 
     private fun outcomeLine(result: FootballMatchResult): Component = when {
-        result.redScore > result.blueScore -> team(result.redTeam).append(Component.text(module.getMessage("match_report_winner_suffix"), NamedTextColor.GOLD))
-        result.blueScore > result.redScore -> team(result.blueTeam).append(Component.text(module.getMessage("match_report_winner_suffix"), NamedTextColor.GOLD))
-        else -> noItalic(Component.text(module.getMessage("match_report_draw"), NamedTextColor.GOLD))
+        result.redScore > result.blueScore -> team(result.redTeam).append(Component.text(module.getMessage("match_report_winner_suffix"), FootballUi.ACCENT))
+        result.blueScore > result.redScore -> team(result.blueTeam).append(Component.text(module.getMessage("match_report_winner_suffix"), FootballUi.ACCENT))
+        else -> noItalic(Component.text(module.getMessage("match_report_draw"), FootballUi.ACCENT))
     }
 
     private fun teamSectionHeading(key: String, team: FootballMatchTeam) = noItalic(module.getMessageComponent(
@@ -343,20 +338,6 @@ internal class FootballMatchPresentation(private val module: FootballModule) {
             textRenderer: TextRenderer,
             template: String,
             placeholders: Map<String, Component>,
-        ): Component {
-            var remaining = template
-            var result = Component.empty()
-            while (true) {
-                val match = placeholders.keys.mapNotNull { key ->
-                    remaining.indexOf("{$key}").takeIf { it >= 0 }?.let { Triple(it, key, placeholders.getValue(key)) }
-                }.minByOrNull { it.first } ?: break
-                result = result.append(
-                    FootballFeedbackText.deserialize(textRenderer, remaining.substring(0, match.first)),
-                ).append(match.third)
-                remaining = remaining.substring(match.first + match.second.length + 2)
-            }
-            return result.append(FootballFeedbackText.deserialize(textRenderer, remaining))
-                .decoration(TextDecoration.ITALIC, false)
-        }
+        ): Component = textRenderer.configured(template, placeholders.mapValues { TextReplacement.ComponentValue(it.value) })
     }
 }
