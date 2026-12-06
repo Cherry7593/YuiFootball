@@ -12,7 +12,7 @@ class FootballBlockBreakProtectionResourceTest {
             repositoryRoot().resolve("src/main/resources/messages.yml").toFile()
         )
 
-        assertTrue(messages.getString("gui_effect_help_name").orEmpty().contains("Buff"))
+        assertTrue(messages.getString("gui_effect_help_name").orEmpty().contains("场地效果"))
         (1..4).forEach { line ->
             assertTrue(
                 messages.getString("gui_effect_help_$line").orEmpty().isNotBlank(),

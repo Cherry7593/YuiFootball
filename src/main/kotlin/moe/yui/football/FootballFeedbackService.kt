@@ -318,13 +318,13 @@ internal class FootballFeedbackService(
                     ).append(
                         Component.text(
                             goal.scorer?.playerName ?: module.getMessage("ball_scorer_unknown"),
-                            NamedTextColor.WHITE
+                            FootballUi.BODY
                         ).decoration(TextDecoration.ITALIC, false)
                     )
                 } ?: module.getLiteralMessageComponent("ball_actionbar_control_prefix").append(
                     Component.text(
                         view?.controller?.playerName ?: module.getMessage("ball_controller_none"),
-                        NamedTextColor.WHITE
+                        FootballUi.BODY
                     ).decoration(TextDecoration.ITALIC, false)
                 )
                 val secondary = transient ?: dash?.let(::dashComponent)
