@@ -23,10 +23,13 @@ tasks.withType<JavaCompile>().configureEach {
     options.release = 25
 }
 
-tasks.test {
+tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // 部分测试直接读取源码与资源文件做契约检查
-    systemProperty("yuifootball.repository.root", rootDir.absolutePath)
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
+    systemProperty("junit.jupiter.execution.timeout.default", "30s")
+    // 契约测试直接读取源码，源码变化也必须使测试缓存失效
+    inputs.dir("src/main").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("yuifootball.repository.root", ".")
 }
 
 tasks.processResources {
@@ -56,7 +59,7 @@ tasks.assemble {
 }
 
 /** 构建并拷贝到本地测试服 plugins/ 目录（需要重启测试服生效）。 */
-val deploy by tasks.registering(Copy::class) {
+tasks.register<Copy>("deploy") {
     group = "yuifootball"
     description = "构建插件并拷贝到本地测试服"
     val serverDir = providers.gradleProperty("yuifootball.testServerDir").orElse(provider {
@@ -68,7 +71,7 @@ val deploy by tasks.registering(Copy::class) {
     from(tasks.shadowJar)
     into(serverDir.map { "$it/plugins" })
     doFirst {
-        val plugins = file("${serverDir.get()}/plugins")
+        val plugins = (this as Copy).destinationDir
         plugins.listFiles { f -> f.name.startsWith("YuiFootball-") && f.name.endsWith(".jar") }?.forEach { it.delete() }
     }
 }
