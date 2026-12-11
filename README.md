@@ -1,3 +1,5 @@
+<p><img src="docs/icon.svg" alt="YuiFootball" width="64" height="64" /></p>
+
 # YuiFootball
 
 [![CI](https://github.com/Cherry7593/YuiFootball/actions/workflows/ci.yml/badge.svg)](https://github.com/Cherry7593/YuiFootball/actions/workflows/ci.yml)

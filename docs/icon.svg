@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-linejoin="miter">
+  <path d="M10 1.5H62.5V54L54 62.5H1.5V10Z" fill="#fafafa" stroke="#cfd3dc" stroke-width="1.5" />
+  <path d="M55 1.5H62.5V9M1.5 55V62.5H9" fill="none" stroke="#1e2026" stroke-width="2" />
+  <!-- 球场中圈草绿弧 -->
+  <path d="M13 48.5H51" stroke="#16a34a" stroke-width="2.2" />
+  <path d="M26 48.5V52M38 48.5V52" stroke="#16a34a" stroke-width="2" />
+  <!-- 几何八角切面足球 -->
+  <polygon points="24,13 40,13 50,23 50,35 40,45 24,45 14,35 14,23" fill="#ffffff" stroke="#1e2026" stroke-width="2.2" />
+  <!-- 居中五边形球片 -->
+  <polygon points="32,21 39.5,26.5 36.6,35 27.4,35 24.5,26.5" fill="#1e2026" />
+  <!-- 放射缝线 -->
+  <path d="M32 21V13M39.5 26.5L50 23M36.6 35L42 43.5M27.4 35L22 43.5M24.5 26.5L14 23" stroke="#1e2026" stroke-width="1.8" />
+  <!-- 草绿击球高光点 -->
+  <rect x="30" y="26.5" width="4" height="4" fill="#16a34a" />
+</svg>
