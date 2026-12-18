@@ -1,6 +1,7 @@
 package moe.yui.football
 
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
+import org.bstats.bukkit.Metrics
 import org.bukkit.plugin.java.JavaPlugin
 
 class YuiFootballPlugin : JavaPlugin() {
@@ -13,6 +14,7 @@ class YuiFootballPlugin : JavaPlugin() {
         private set
 
     private lateinit var football: FootballModule
+    private var metrics: Metrics? = null
 
     override fun onEnable() {
         saveDefaultConfig()
@@ -23,10 +25,13 @@ class YuiFootballPlugin : JavaPlugin() {
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(NAME, "YuiFootball 球场管理", listOf(ALIAS), command)
         }
+        metrics = Metrics(this, 36130)
         logger.info("YuiFootball ${pluginMeta.version} 已启用（球场 ${football.fields().size} 个）")
     }
 
     override fun onDisable() {
+        metrics?.shutdown()
+        metrics = null
         if (::football.isInitialized) football.disable()
     }
 

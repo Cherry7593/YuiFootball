@@ -12,6 +12,7 @@ kotlin {
 dependencies {
     compileOnly(libs.paper.api)
     implementation(kotlin("stdlib"))
+    implementation(libs.bstats.bukkit)
 
     testImplementation(libs.paper.api)
     testImplementation(kotlin("test-junit5"))
@@ -47,6 +48,7 @@ tasks.shadowJar {
     relocate("kotlin", "moe.yui.football.libs.kotlin")
     relocate("org.intellij.lang.annotations", "moe.yui.football.libs.annotations.intellij")
     relocate("org.jetbrains.annotations", "moe.yui.football.libs.annotations.jetbrains")
+    relocate("org.bstats", "moe.yui.football.libs.bstats")
     exclude("META-INF/*.kotlin_module", "META-INF/versions/**/module-info.class", "DebugProbesKt.bin")
 }
 
